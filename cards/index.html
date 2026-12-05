@@ -9,6 +9,9 @@
 <meta name="apple-mobile-web-app-title" content="Other Half">
 <meta name="theme-color" content="#111">
 <title>Other Half</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -178,12 +181,20 @@ html.splash-team #rbar,html.splash-team #app{background:var(--yel);border-color:
 html.splash-spot #rbar,html.splash-spot #app{background:var(--red);border-color:var(--red)}
 html.splash-worse #rbar,html.splash-worse #app{background:var(--ink);border-color:var(--ink)}
 html[class*=splash-] #rbar *,html[class*=splash-] #app>*{visibility:hidden}
+.steps{list-style:none;display:flex;flex-direction:column;gap:10px;margin:14px 0 0}
+.steps li{display:flex;align-items:center;gap:12px;border:3px solid var(--ink);background:var(--card);padding:12px;font-size:15px;line-height:1.35;box-shadow:4px 4px 0 var(--ink)}
+.steps .num{font-family:Anton,Impact,sans-serif;font-size:26px;width:22px;flex:0 0 auto;color:var(--red)}
+.steps .ic{flex:0 0 auto;display:grid;place-items:center;width:34px;height:34px;background:var(--yel);border:2px solid var(--ink)}
+.pointer{text-align:center;font-weight:900;margin-top:12px;color:var(--red);animation:pulse .6s ease-in-out infinite alternate}
+#oneTap[hidden]{display:none}
+h1{line-height:1.06}
+h1 em{box-decoration-break:clone;-webkit-box-decoration-break:clone}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
-const BUILD='b1796448814';
+const BUILD='b1796449662';
 const URL_ = 'https://gbzximehndzlsbojoqgj.supabase.co/rest/v1/rpc/';
 const KEY = 'sb_publishable_2kr1KUhUST6dUy7JdL-5rA_ERVJaCgI';
 const $ = s => document.querySelector(s);
@@ -318,8 +329,9 @@ const cued=new Set();
 function sfxOnce(key,name){ if(cued.has(key)) return; cued.add(key); SND.play(name); }
 
 /* ---------- entry ---------- */
-function viewEnter(){
+function viewEnter(force){
   stopPoll();
+  if(!standalone && !force && store.get('oh_install_skip')!=='1') return viewInstall();
   const pre = new URLSearchParams(location.search).get('invite') || '';
   render(`
     <h1>Do you <em>really</em> know your other half?</h1>
@@ -340,6 +352,36 @@ function viewEnter(){
       token=r.token; store.set('oh_token',token); me={id:r.id,name:r.name}; history.replaceState(null,'',location.pathname); viewHome(true);
     }catch(e){ toast('Connection hiccup. Try again.'); b.disabled=false; }
   };
+}
+
+
+/* ---------- first-time walkthrough: add the game to the Home Screen ---------- */
+let installEvt=null;
+window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); installEvt=e; const b=$('#oneTap'); if(b) b.hidden=false; });
+const ICON_SHARE='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5"/><path d="M6 10H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-1"/></svg>';
+const ICON_PLUS='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+const ICON_DOTS='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+function viewInstall(){
+  const ua=navigator.userAgent, ios=/iphone|ipad|ipod/i.test(ua) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  const iosChrome=ios && /CriOS/i.test(ua), android=/android/i.test(ua);
+  const steps = ios ? [
+      [ICON_SHARE, iosChrome ? 'Tap the <b>Share</b> button at the top right, next to the address bar.' : 'Tap the <b>Share</b> button at the bottom of Safari.'],
+      [ICON_PLUS, 'Scroll down and tap <b>Add to Home Screen</b>, then tap <b>Add</b>.'],
+      ['<img src="icon-180.png" alt="" width="26" height="26" style="border:2px solid var(--ink)">', 'Close this tab and open <b>Other Half</b> from your Home Screen. Enter your invite code there.'] ]
+    : [
+      [ICON_DOTS, android ? 'Tap the <b>&#8942;</b> menu at the top right of Chrome.' : 'Open your browser menu.'],
+      [ICON_PLUS, 'Tap <b>Add to Home screen</b> or <b>Install app</b>, then confirm.'],
+      ['<img src="icon-180.png" alt="" width="26" height="26" style="border:2px solid var(--ink)">', 'Open <b>Other Half</b> from your Home Screen and enter your invite code.'] ];
+  render(`
+    <h1 style="margin-bottom:4px">First, put it on your <em>Home Screen</em>.</h1>
+    <p class="sub">Takes 10 seconds. It plays full screen with sound, and it remembers you, so you never lose your name or scores.</p>
+    <button class="btn" id="oneTap" ${installEvt?'':'hidden'}>Add it now</button>
+    <ol class="steps">${steps.map((x,i)=>`<li><span class="num">${i+1}</span><span class="ic">${x[0]}</span><span>${x[1]}</span></li>`).join('')}</ol>
+    ${ios?'<div class="pointer">'+(iosChrome?'&#8599; Share is up here':'Share is down here &#8595;')+'</div>':''}
+    <div class="spacer"></div>
+    <button class="link" id="skipInst">Play in the browser for now</button>`);
+  const ot=$('#oneTap'); if(ot) ot.onclick=async()=>{ if(!installEvt) return; installEvt.prompt(); try{ await installEvt.userChoice; }catch(e){} installEvt=null; ot.hidden=true; };
+  $('#skipInst').onclick=()=>{ store.set('oh_install_skip','1'); viewEnter(true); };
 }
 
 /* ---------- home ---------- */
