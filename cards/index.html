@@ -91,13 +91,12 @@ input.code{text-transform:uppercase;letter-spacing:4px;font-family:Anton;font-si
 @keyframes rise{0%{transform:translate3d(0,0,0) scale(.7);opacity:1}75%{opacity:1}100%{transform:translate3d(var(--x,0),-110vh,0) scale(1.15) rotate(var(--r,0deg));opacity:0}}
 @media (prefers-reduced-motion:reduce){.floater{animation-duration:1.2s}}
 .reacts.sm{margin-top:8px}.reacts.sm button{font-size:22px;padding:5px 0}
-#rail{position:fixed;right:calc(6px + env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;z-index:7;
- padding:6px 4px;background:rgba(244,239,228,.85);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}
-#rail button{width:38px;height:38px;font-size:22px;line-height:1;border:0;background:none;cursor:pointer;transition:transform .08s}
-#rail button:active{transform:scale(.8)}
-@media (min-width:560px){#rail{right:calc(50% - 280px)}}
+#rbar{position:fixed;left:0;right:0;bottom:0;z-index:7;display:flex;justify-content:center;gap:4px;
+ padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:var(--paper);border-top:3px solid var(--ink)}
+#rbar button{flex:1;max-width:72px;height:46px;font-size:26px;line-height:1;border:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#rbar button:active{background:var(--yel)}
+body.rx #app{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 #fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:8;contain:strict}
-#app{padding-right:56px}
 </style>
 </head>
 <body>
@@ -122,10 +121,10 @@ const standalone = matchMedia('(display-mode: standalone)').matches || navigator
 const mast = `<div class="mast"><div class="logo"><span>Other</span> Half</div><div style="display:flex;align-items:center;gap:10px"><button id="snd" class="chip" style="padding:6px 8px"></button><div class="tag">Beta</div></div></div>`;
 let lastFade='';
 function render(html){ const fade = curView!==lastFade; lastFade=curView; const end = code && st && st.status!=='finished' ? `<button class="link" id="endg" style="margin:0 0 10px;text-align:right">End game</button>` : '';
-  $('#app').innerHTML = mast + end + `<div class="${fade?'fade':''}" style="display:flex;flex-direction:column;flex:1">${html}</div>` + (code && st && st.status==='playing' ? rail() : '');
+  $('#app').innerHTML = mast + end + `<div class="${fade?'fade':''}" style="display:flex;flex-direction:column;flex:1">${html}</div>`;
+  showBar(!!(code && st && st.status==='playing'));
   const e=$('#endg'); if(e) e.onclick=endGame;
-  if($('#rail')) wireReacts();
-  const sb=$('#snd'); sb.textContent=SND.on?'Sound on':'Sound off'; sb.onclick=()=>{ const v=SND.toggle(); sb.textContent=v?'Sound on':'Sound off'; if(v && st && st.status==='playing' && st.round && ['pick','vote'].includes(st.round.phase)) SND.start(); }; }
+  const sb=$('#snd'); sb.textContent=SND.on?'Sound on':'Sound off'; sb.onclick=()=>{ const v=SND.toggle(); sb.textContent=v?'Sound on':'Sound off'; }; }
 async function endGame(){ const e=$('#endg');
   if(e.dataset.sure!=='1'){ e.dataset.sure='1'; e.textContent='Tap again to end it for everyone'; setTimeout(()=>{ if(e.isConnected){e.dataset.sure='';e.textContent='End game'} },3000); return; }
   await rpc('cg_end',{p_token:token,p_code:code}).catch(()=>{}); viewHome(); }
@@ -199,7 +198,8 @@ const SND = (()=>{
   return {
     wantMusic:false,
     get on(){ return on },
-    toggle(){ on=!on; store.set('oh_sound',on?'on':'off'); if(!on) this.stop(); else ensure(); return on },
+    toggle(){ const want=this.wantMusic; on=!on; store.set('oh_sound',on?'on':'off');
+      if(!on){ this.stop(); this.wantMusic=want; } else { this.unlock(); if(want) this.start(); } return on },
     unlock(){ if(!on) return; silentLoop(); ensure(); revive(); },
     play(name){ if(!ensure()) return; try{ fx[name]&&fx[name]() }catch(e){} },
     start(){ this.wantMusic=true; if(!ensure()||playing) return;
@@ -412,7 +412,15 @@ function viewFinal(){
 
 /* ---------- reactions ---------- */
 const EMO=['👍','👎','😂','😍','💀','🔥'];
-const rail = () => `<div id="rail">${EMO.map(e=>`<button data-e="${e}" aria-label="React ${e}">${e}</button>`).join('')}</div>`;
+function showBar(on){ let bar=$('#rbar');
+  if(!bar){ bar=document.createElement('div'); bar.id='rbar'; bar.hidden=true;
+    bar.innerHTML=EMO.map(e=>`<button type="button" data-e="${e}" aria-label="React ${e}">${e}</button>`).join('');
+    bar.addEventListener('pointerdown',ev=>{ const b=ev.target.closest('button'); if(!b||!st) return; ev.preventDefault(); const e=b.dataset.e;
+      burst(e,3); SND.play('pop'); navigator.vibrate?.(8);
+      rpc('cg_react',{p_token:token,p_code:st.code,p_emoji:e}).then(r=>{ if(r && r.ok===false && r.why==='slow') toast('Easy, tiger.'); }).catch(()=>{}); });
+    document.body.appendChild(bar); }
+  bar.hidden=!on; document.body.classList.toggle('rx',on);
+  if(on && !reactTimer) reactPoll(true); }
 const reactBar = small => `<div class="reacts${small?' sm':''}">${EMO.map(e=>`<button data-e="${e}" aria-label="React ${e}">${e}</button>`).join('')}</div>`;
 function wireReacts(){ document.querySelectorAll('#rail button').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const e=b.dataset.e; burst(e,3); SND.play('pop'); navigator.vibrate?.(8);
     rpc('cg_react',{p_token:token,p_code:st.code,p_emoji:e}).then(r=>{ if(r && r.ok===false && r.why==='slow') toast('Easy, tiger.'); }).catch(()=>{}); });
