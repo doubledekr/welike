@@ -126,25 +126,28 @@ const SND = (()=>{
   let ctx=null, master=null, musicGain=null, on = store.get('oh_sound')!=='off', playing=false, timerId=null, step=0, nextT=0;
   try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
   function ensure(){ if(!on) return null;
-    if(!ctx){ try{ ctx=new (window.AudioContext||window.webkitAudioContext)(); master=ctx.createGain(); master.gain.value=.8; master.connect(ctx.destination);
+    if(!ctx){ try{ ctx=new (window.AudioContext||window.webkitAudioContext)(); master=ctx.createGain(); master.gain.value=.55;
+      const hp=ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=120; const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=5200;
+      const lim=ctx.createDynamicsCompressor(); lim.threshold.value=-14; lim.knee.value=10; lim.ratio.value=8; lim.attack.value=.003; lim.release.value=.2;
+      master.connect(hp); hp.connect(lp); lp.connect(lim); lim.connect(ctx.destination);
       musicGain=ctx.createGain(); musicGain.gain.value=0; musicGain.connect(master); }catch(e){ return null } }
     if(ctx.state!=='running'){ ctx.resume(); try{ const b=ctx.createBuffer(1,1,22050), n=ctx.createBufferSource(); n.buffer=b; n.connect(ctx.destination); n.start(0); }catch(e){} }
     return ctx; }
   function tone(f,t0,dur,type,vol,dest,slide){ const o=ctx.createOscillator(), g=ctx.createGain();
-    o.type=type||'square'; o.frequency.setValueAtTime(f,t0); if(slide) o.frequency.exponentialRampToValueAtTime(slide,t0+dur);
-    g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(vol||.12,t0+.01); g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
-    o.connect(g); g.connect(dest||master); o.start(t0); o.stop(t0+dur+.02); }
+    o.type = (type==='square'||type==='sawtooth'||!type) ? 'triangle' : type; o.frequency.setValueAtTime(f,t0); if(slide) o.frequency.exponentialRampToValueAtTime(slide,t0+dur);
+    g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(vol||.12,t0+.012); g.gain.setTargetAtTime(0,t0+dur*.35,dur*.25);
+    o.connect(g); g.connect(dest||master); o.start(t0); o.stop(t0+dur*1.6+.05); }
   function noise(t0,dur,vol,dest,hp){ const b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*dur),ctx.sampleRate), d=b.getChannelData(0);
     for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; const n=ctx.createBufferSource(), f=ctx.createBiquadFilter(), g=ctx.createGain();
-    n.buffer=b; f.type='highpass'; f.frequency.value=hp||6000; g.gain.setValueAtTime(vol||.08,t0); g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
-    n.connect(f); f.connect(g); g.connect(dest||master); n.start(t0); }
+    n.buffer=b; f.type='bandpass'; f.frequency.value=Math.min(hp||6000,4500); f.Q.value=.7; g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime((vol||.08)*.6,t0+.006); g.gain.setTargetAtTime(0,t0+dur*.3,dur*.3);
+    n.connect(f); f.connect(g); g.connect(dest||master); n.start(t0); n.stop(t0+dur*1.6+.05); }
   const fx = {
-    tap(){ tone(880,ctx.currentTime,.06,'square',.06) },
-    lock(){ const t=ctx.currentTime; tone(180,t,.18,'square',.18,null,60); noise(t,.08,.12,null,1500) },
+    tap(){ tone(780,ctx.currentTime,.08,'sine',.08) },
+    lock(){ const t=ctx.currentTime; tone(262,t,.18,'sine',.18,null,196); tone(392,t+.06,.2,'sine',.1) },
     deal(){ const t=ctx.currentTime; noise(t,.25,.07,null,2500); tone(300,t,.25,'triangle',.08,null,900) },
-    tick(){ tone(1400,ctx.currentTime,.04,'square',.05) },
+    tick(){ tone(988,ctx.currentTime,.07,'sine',.07) },
     pop(){ const t=ctx.currentTime; tone(500+Math.random()*500,t,.09,'sine',.12,null,1400) },
-    press(){ const t=ctx.currentTime; tone(140,t,.12,'sine',.25,null,70); tone(1250,t,.035,'square',.05); noise(t,.03,.06,null,3000); tone(660,t+.045,.09,'triangle',.07,null,880) },
+    press(){ const t=ctx.currentTime; tone(330,t,.1,'sine',.16,null,240); tone(660,t+.04,.12,'sine',.08,null,880) },
     vote(){ const t=ctx.currentTime; tone(660,t,.08,'square',.07); tone(990,t+.07,.1,'square',.07) },
     match(){ const t=ctx.currentTime; [523,659,784,1047].forEach((f,i)=>tone(f,t+i*.09,.35,'square',.11)); noise(t+.36,.4,.05) },
     miss(){ const t=ctx.currentTime; tone(392,t,.32,'sawtooth',.09,null,370); tone(349,t+.35,.32,'sawtooth',.09,null,330); tone(311,t+.7,.7,'sawtooth',.09,null,240) },
@@ -163,11 +166,11 @@ const SND = (()=>{
       if(!off){
         // walking bass: root, third, fifth, then a half step into the next chord
         const walk=[ch[0], ch[1], ch[2], nxt[0]*Math.pow(2,1/12)];
-        tone(walk[beat]/2, t, BEAT*.9, 'triangle', .26, musicGain);
-        noise(t, .12, beat%2 ? .035 : .028, musicGain, 7000);            // ride
-        if(beat%2) noise(t, .04, .03, musicGain, 9000);                   // hat chick on 2 and 4
+        tone(walk[beat], t, BEAT*.85, 'triangle', .2, musicGain);
+        noise(t, .1, beat%2 ? .018 : .014, musicGain, 4500);            // ride
+        if(beat%2) noise(t, .05, .012, musicGain, 4000);                  // soft hat on 2 and 4
       } else {
-        noise(t, .07, .02, musicGain, 7500);                              // swung ride skip
+        noise(t, .06, .01, musicGain, 4500);                              // swung ride skip
         if(beat===1 || (beat===3 && bar%2)) ch.forEach(f=>ep(f*2, t, BEAT*.7, .035)); // comp on the and-of
       }
       if(i===0 && bar===3) ep(ch[3]*4, t+BEAT*2, BEAT*.5, .03);           // little turnaround lick
