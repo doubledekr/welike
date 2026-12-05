@@ -240,6 +240,7 @@ const SND = (()=>{
   function ep(f,t0,dur,vol){ // soft electric-piano voice: sine + quiet octave sparkle
     tone(f,t0,dur,'sine',vol,musicGain); tone(f*2,t0,dur*.6,'triangle',vol*.25,musicGain); }
   function schedule(){
+    if(SND && SND.realign) SND.realign();
     while(nextT < ctx.currentTime+.15){
       const bar=Math.floor(step/8)%4, i=step%8, beat=i>>1, off=i%2;
       const ch=prog[bar], nxt=prog[(bar+1)%4];
@@ -258,7 +259,20 @@ const SND = (()=>{
       nextT += BEAT/2; step++;
     }
   }
+  // Every phone plays the same beat at the same moment: the loop position comes from the shared game-server clock,
+  // not from when this phone happened to press play.
+  function alignToClock(){
+    const SD=BEAT/2, now=(Date.now()+(typeof skew==='number'?skew:0))/1000;
+    const lat=(ctx.outputLatency||ctx.baseLatency||0);
+    let idx=Math.ceil((now+.06)/SD); step=idx; nextT=ctx.currentTime + (idx*SD-now) - lat;
+    if(nextT<ctx.currentTime+.01){ step++; nextT+=SD; } }
+  let lastAlign=0;
+  function realign(){ if(!playing||!ctx) return; const t=performance.now(); if(t-lastAlign<8000) return; lastAlign=t;
+    const SD=BEAT/2, now=(Date.now()+(typeof skew==='number'?skew:0))/1000, lat=(ctx.outputLatency||ctx.baseLatency||0);
+    const ideal=ctx.currentTime + (step*SD-now) - lat;   // when the next queued step *should* sound
+    if(Math.abs(ideal-nextT)>.04) nextT=Math.max(ctx.currentTime+.01, ideal); }
   return {
+    realign,
     wantMusic:false,
     get on(){ return on },
     toggle(){ const want=this.wantMusic; on=!on; store.set('oh_sound',on?'on':'off');
@@ -266,7 +280,7 @@ const SND = (()=>{
     unlock(){ if(!on) return; silentLoop(); ensure(); revive(); },
     play(name){ if(!ensure()) return; try{ fx[name]&&fx[name]() }catch(e){} },
     start(){ this.wantMusic=true; if(!ensure()||playing) return;
-      if(ctx.state!=='running'){ ctx.resume().then(()=>{ if(this.wantMusic && ctx.state==='running') this.start(); }).catch(()=>{}); return; } playing=true; nextT=ctx.currentTime+.05; step=0;
+      if(ctx.state!=='running'){ ctx.resume().then(()=>{ if(this.wantMusic && ctx.state==='running') this.start(); }).catch(()=>{}); return; } playing=true; alignToClock();
       musicGain.gain.cancelScheduledValues(ctx.currentTime); musicGain.gain.setTargetAtTime(.35,ctx.currentTime,.3);
       timerId=setInterval(schedule,25); },
     stop(){ this.wantMusic=false; if(!playing) return; playing=false; clearInterval(timerId); if(ctx) musicGain.gain.setTargetAtTime(0,ctx.currentTime,.15); },
