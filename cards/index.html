@@ -194,7 +194,7 @@ h1 em{box-decoration-break:clone;-webkit-box-decoration-break:clone}
 <body>
 <div id="app"></div>
 <script>
-const BUILD='b1796449662';
+const BUILD='b1796450180';
 const URL_ = 'https://gbzximehndzlsbojoqgj.supabase.co/rest/v1/rpc/';
 const KEY = 'sb_publishable_2kr1KUhUST6dUy7JdL-5rA_ERVJaCgI';
 const $ = s => document.querySelector(s);
@@ -435,6 +435,16 @@ async function tick(){
     const v = r.phase==='pick' ? (r.mypick?'wait':'pick')+r.id : r.phase==='vote' ? 'vote'+r.id+(r.myvote||'') : 'rev'+r.id;
     if(v===curView){ refreshStatus(); return; }
   }
+  // shared "go" moment: hold the current screen until the server-chosen instant, then every phone switches together
+  const goAt = s.status==='finished' ? s.final_at : (s.status==='playing' && r.phase!=='reveal' ? r.at : null);
+  if(goAt){ const wait = new Date(goAt).getTime() - (Date.now()+skew);
+    if(wait>25){ clearTimeout(holdT); holdT=setTimeout(()=>{ holdT=null; route(); }, wait); return; } }
+  clearTimeout(holdT); holdT=null;
+  route();
+}
+let holdT=null;
+function route(){
+  const s=st, r=s.round||{};
   if(s.status==='lobby') return viewLobby();
   if(s.status==='finished') return viewFinal();
   if(r.kind==='worse'){ if(r.phase==='pick') return r.mypick ? viewWaiting() : viewWorse(); return viewWorseReveal(); }
