@@ -84,6 +84,12 @@ input.code{text-transform:uppercase;letter-spacing:4px;font-family:Anton;font-si
  font:900 14px Inter;padding:12px 16px;border:3px solid var(--ink);z-index:9;max-width:90%;text-align:center}
 .fade{animation:fd .25s ease}@keyframes fd{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .link{background:none;border:0;font:800 13px Inter;text-decoration:underline;color:var(--mut);margin-top:14px;cursor:pointer;width:100%}
+.reacts{display:flex;justify-content:space-between;gap:6px;margin-top:12px}
+.reacts button{flex:1;font-size:28px;padding:8px 0;border:3px solid var(--ink);background:var(--card);box-shadow:3px 3px 0 var(--ink);cursor:pointer;transition:transform .08s}
+.reacts button:active{transform:translate(2px,2px) scale(.92);box-shadow:1px 1px 0 var(--ink)}
+.floater{position:fixed;bottom:-60px;font-size:44px;pointer-events:none;z-index:8;animation:rise var(--d,2.6s) cubic-bezier(.2,.6,.4,1) forwards;will-change:transform}
+@keyframes rise{0%{transform:translate(0,0) scale(.6) rotate(0);opacity:1}70%{opacity:1}100%{transform:translate(var(--x,0),-105vh) scale(1.25) rotate(var(--r,0deg));opacity:0}}
+@media (prefers-reduced-motion:reduce){.floater{animation-duration:1.2s}}
 </style>
 </head>
 <body>
@@ -117,10 +123,12 @@ async function endGame(){ const e=$('#endg');
 /* ---------- sound (all synthesized, no files) ---------- */
 const SND = (()=>{
   let ctx=null, master=null, musicGain=null, on = store.get('oh_sound')!=='off', playing=false, timerId=null, step=0, nextT=0;
+  try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
   function ensure(){ if(!on) return null;
     if(!ctx){ try{ ctx=new (window.AudioContext||window.webkitAudioContext)(); master=ctx.createGain(); master.gain.value=.8; master.connect(ctx.destination);
       musicGain=ctx.createGain(); musicGain.gain.value=0; musicGain.connect(master); }catch(e){ return null } }
-    if(ctx.state==='suspended') ctx.resume(); return ctx; }
+    if(ctx.state!=='running'){ ctx.resume(); try{ const b=ctx.createBuffer(1,1,22050), n=ctx.createBufferSource(); n.buffer=b; n.connect(ctx.destination); n.start(0); }catch(e){} }
+    return ctx; }
   function tone(f,t0,dur,type,vol,dest,slide){ const o=ctx.createOscillator(), g=ctx.createGain();
     o.type=type||'square'; o.frequency.setValueAtTime(f,t0); if(slide) o.frequency.exponentialRampToValueAtTime(slide,t0+dur);
     g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(vol||.12,t0+.01); g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
@@ -134,6 +142,7 @@ const SND = (()=>{
     lock(){ const t=ctx.currentTime; tone(180,t,.18,'square',.18,null,60); noise(t,.08,.12,null,1500) },
     deal(){ const t=ctx.currentTime; noise(t,.25,.07,null,2500); tone(300,t,.25,'triangle',.08,null,900) },
     tick(){ tone(1400,ctx.currentTime,.04,'square',.05) },
+    pop(){ const t=ctx.currentTime; tone(500+Math.random()*500,t,.09,'sine',.12,null,1400) },
     vote(){ const t=ctx.currentTime; tone(660,t,.08,'square',.07); tone(990,t+.07,.1,'square',.07) },
     match(){ const t=ctx.currentTime; [523,659,784,1047].forEach((f,i)=>tone(f,t+i*.09,.35,'square',.11)); noise(t+.36,.4,.05) },
     miss(){ const t=ctx.currentTime; tone(392,t,.32,'sawtooth',.09,null,370); tone(349,t+.35,.32,'sawtooth',.09,null,330); tone(311,t+.7,.7,'sawtooth',.09,null,240) },
@@ -147,17 +156,19 @@ const SND = (()=>{
       noise(nextT,.03,i%2?.025:.045,musicGain,8000);
       nextT+=spb; step++; } }
   return {
+    wantMusic:false,
     get on(){ return on },
     toggle(){ on=!on; store.set('oh_sound',on?'on':'off'); if(!on) this.stop(); else ensure(); return on },
     unlock(){ ensure() },
     play(name){ if(!ensure()) return; try{ fx[name]&&fx[name]() }catch(e){} },
-    start(){ if(!ensure()||playing) return; playing=true; nextT=ctx.currentTime+.05; step=0;
+    start(){ this.wantMusic=true; if(!ensure()||playing) return;
+      if(ctx.state!=='running'){ ctx.resume().then(()=>{ if(this.wantMusic && ctx.state==='running') this.start(); }).catch(()=>{}); return; } playing=true; nextT=ctx.currentTime+.05; step=0;
       musicGain.gain.cancelScheduledValues(ctx.currentTime); musicGain.gain.setTargetAtTime(.35,ctx.currentTime,.3);
       timerId=setInterval(schedule,25); },
-    stop(){ if(!playing) return; playing=false; clearInterval(timerId); if(ctx) musicGain.gain.setTargetAtTime(0,ctx.currentTime,.15); },
+    stop(){ this.wantMusic=false; if(!playing) return; playing=false; clearInterval(timerId); if(ctx) musicGain.gain.setTargetAtTime(0,ctx.currentTime,.15); },
   };
 })();
-document.addEventListener('pointerdown',()=>SND.unlock(),{passive:true});
+['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,()=>{ SND.unlock(); if(SND.wantMusic) SND.start(); },{passive:true}));
 const cued=new Set();
 function sfxOnce(key,name){ if(cued.has(key)) return; cued.add(key); SND.play(name); }
 
@@ -188,7 +199,7 @@ function viewEnter(){
 
 /* ---------- home ---------- */
 function viewHome(fresh){
-  stopPoll(); SND.stop(); code=null; store.del('oh_game');
+  stopPoll(); SND.start(); code=null; store.del('oh_game');
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   render(`
     <h1>Hey, <em>${esc(me.name)}</em>.</h1>
@@ -241,7 +252,7 @@ const myTeam = () => st.teams.find(t=>t.mine);
 const partnerName = () => { const t=myTeam(); const p=t&&t.players.find(p=>p.id!==st.me); return p?p.name:'your partner'; };
 
 function viewLobby(){
-  SND.stop();
+  SND.start();
   const mt = myTeam();
   const teams = st.teams.map(t=>{
     const names = t.players.map(p=>esc(p.name)).join(' + ');
@@ -321,9 +332,13 @@ function viewReveal(){
     <p class="sub" style="text-align:center;font-weight:800">${hit?hitLines[r.no%4]+' +2':missLines[r.no%4]}</p>
     <div class="pair"><div class="pc"><small>${r.spotlight?(r.subject===st.me?'Your answer':'Your guess'):'You picked'}</small>${esc(mine?mine.card:'(nothing)')}</div>
       <div class="pc"><small>${esc(partnerName())}${r.spotlight?(r.subject===st.me?'\'s guess':'\'s answer'):' picked'}</small>${esc(theirs?theirs.card:'(nothing)')}</div></div>
+    <div class="reacts">${EMO.map(e=>`<button data-e="${e}" aria-label="React ${e}">${e}</button>`).join('')}</div>
     ${scoreboard()}
     <div class="spacer"></div>
     <button class="btn" id="nx">${r.no>=st.rounds?'See who won':'Next round'}</button>`);
+  document.querySelectorAll('.reacts button').forEach(b=>b.onclick=()=>{ const e=b.dataset.e; burst(e,3); SND.play('pop'); navigator.vibrate?.(8);
+    rpc('cg_react',{p_token:token,p_code:st.code,p_emoji:e}).then(r=>{ if(r && r.ok===false && r.why==='slow') toast('Easy, tiger.'); }).catch(()=>{}); });
+  reactPoll(true);
   $('#nx').onclick=async()=>{ $('#nx').disabled=true; await rpc('cg_next',{p_token:token,p_code:st.code}); lastKey=''; tick(); };
 }
 function scoreboard(){
@@ -346,6 +361,21 @@ function viewFinal(){
   $('#rm').onclick=async()=>{ const r=await rpc('cg_rematch',{p_token:token,p_code:st.code}); if(r.ok) openGame(r.code); };
   $('#hm').onclick=()=>viewHome();
 }
+
+
+/* ---------- reactions ---------- */
+const EMO=['👍','👎','😂','😍','💀','🔥'];
+let reactAfter=0, reactTimer=null, reactPrimed=false;
+function burst(e,n){ for(let i=0;i<n;i++){ const f=document.createElement('div'); f.className='floater'; f.textContent=e;
+  f.style.left=(5+Math.random()*85)+'vw'; f.style.setProperty('--x',(Math.random()*120-60)+'px'); f.style.setProperty('--r',(Math.random()*60-30)+'deg');
+  f.style.setProperty('--d',(2.2+Math.random()*1.4)+'s'); f.style.animationDelay=(i*.09)+'s'; f.style.fontSize=(34+Math.random()*26)+'px';
+  document.body.appendChild(f); setTimeout(()=>f.remove(),4200); } }
+function reactPoll(on){ clearInterval(reactTimer); reactTimer=null; if(!on) return;
+  const pull=async()=>{ if(!code || !st || !st.round || st.round.phase!=='reveal'){ reactPoll(false); return; }
+    try{ const list=await rpc('cg_reacts',{p_token:token,p_code:code,p_after:reactAfter});
+      for(const r of list){ reactAfter=Math.max(reactAfter,r.id); if(reactPrimed && r.u!==st.me){ burst(r.e,3); SND.play('pop'); } }
+      reactPrimed=true; }catch(e){} };
+  pull(); reactTimer=setInterval(pull,700); }
 
 /* ---------- boot ---------- */
 (async()=>{
