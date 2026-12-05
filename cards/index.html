@@ -90,6 +90,7 @@ input.code{text-transform:uppercase;letter-spacing:4px;font-family:Anton;font-si
 .floater{position:fixed;bottom:-60px;font-size:44px;pointer-events:none;z-index:8;animation:rise var(--d,2.6s) cubic-bezier(.2,.6,.4,1) forwards;will-change:transform}
 @keyframes rise{0%{transform:translate(0,0) scale(.6) rotate(0);opacity:1}70%{opacity:1}100%{transform:translate(var(--x,0),-105vh) scale(1.25) rotate(var(--r,0deg));opacity:0}}
 @media (prefers-reduced-motion:reduce){.floater{animation-duration:1.2s}}
+.reacts.sm{margin-top:8px}.reacts.sm button{font-size:22px;padding:5px 0}
 </style>
 </head>
 <body>
@@ -287,8 +288,9 @@ function viewPick(){
     <div class="strip" id="strip">${r.options.map(o=>`<div class="ans ${o.id===sel?'sel':''}" data-id="${o.id}"><span>${esc(o.body)}</span><span class="brand">Other Half</span></div>`).join('')}</div>
     <div class="dots" id="dots">${r.options.map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>
     <div class="spacer"></div>
+    ${reactBar(true)}
     <button class="btn" id="lock" ${sel?'':'disabled'}>Lock it in</button>`);
-  updateTimer();
+  updateTimer(); wireReacts();
   const strip=$('#strip');
   strip.onscroll=()=>{ const w=strip.firstElementChild.offsetWidth+12; const i=Math.round(strip.scrollLeft/w); document.querySelectorAll('#dots i').forEach((d,j)=>d.classList.toggle('on',j===i)); };
   document.querySelectorAll('.ans').forEach(a=>a.onclick=()=>{ sel=a.dataset.id; document.querySelectorAll('.ans').forEach(x=>x.classList.toggle('sel',x===a)); $('#lock').disabled=false; SND.play('tap'); navigator.vibrate?.(10); });
@@ -302,9 +304,10 @@ function viewWaiting(){
     <div class="wait"><div class="lock">Locked.</div><p class="sub">${!r.spotlight?`Your pick. Fingers crossed ${esc(partnerName())} lands here too:`:r.subject===st.me?`Your answer. Let's see if ${esc(partnerName())} knows you:`:`Your guess for ${esc(r.subject_name)}:`}</p></div>
     <div class="mine-pick">${esc(picked&&picked.body)}</div>
     <div class="status">${ppl.map(p=>`<span class="${p.picked?'done':''}">${esc(p.name)}${p.picked?' ✓':''}</span>`).join('')}</div>
+    ${reactBar()}
     <div class="spacer"></div>
     <button class="link" id="chg">Change my pick</button>`);
-  updateTimer();
+  updateTimer(); wireReacts();
   $('#chg').onclick=()=>{ sel=r.mypick; viewPick(); };
 }
 
@@ -314,8 +317,9 @@ function viewVote(){
     <div class="who">Vote for the <em>funniest</em> duo. You can't vote for yourselves.</div>
     ${others.map(t=>`<div class="vote ${r.myvote===t.id?'sel':''}" data-team="${t.id}"><small>${t.players.map(p=>esc(p.name)).join(' + ')}</small>
       ${(t.picks||[]).map(p=>`<div>“${esc(p.card)}”</div>`).join('')||'<div>(no picks, cowards)</div>'}</div>`).join('')}
-    <div class="spacer"></div>`);
-  updateTimer();
+    <div class="spacer"></div>
+    ${reactBar(true)}`);
+  updateTimer(); wireReacts();
   document.querySelectorAll('.vote').forEach(v=>v.onclick=async()=>{ SND.play('vote'); await rpc('cg_vote',{p_token:token,p_round:r.id,p_team:v.dataset.team}); navigator.vibrate?.(10); lastKey=''; tick(); });
 }
 
@@ -332,13 +336,11 @@ function viewReveal(){
     <p class="sub" style="text-align:center;font-weight:800">${hit?hitLines[r.no%4]+' +2':missLines[r.no%4]}</p>
     <div class="pair"><div class="pc"><small>${r.spotlight?(r.subject===st.me?'Your answer':'Your guess'):'You picked'}</small>${esc(mine?mine.card:'(nothing)')}</div>
       <div class="pc"><small>${esc(partnerName())}${r.spotlight?(r.subject===st.me?'\'s guess':'\'s answer'):' picked'}</small>${esc(theirs?theirs.card:'(nothing)')}</div></div>
-    <div class="reacts">${EMO.map(e=>`<button data-e="${e}" aria-label="React ${e}">${e}</button>`).join('')}</div>
+    ${reactBar()}
     ${scoreboard()}
     <div class="spacer"></div>
     <button class="btn" id="nx">${r.no>=st.rounds?'See who won':'Next round'}</button>`);
-  document.querySelectorAll('.reacts button').forEach(b=>b.onclick=()=>{ const e=b.dataset.e; burst(e,3); SND.play('pop'); navigator.vibrate?.(8);
-    rpc('cg_react',{p_token:token,p_code:st.code,p_emoji:e}).then(r=>{ if(r && r.ok===false && r.why==='slow') toast('Easy, tiger.'); }).catch(()=>{}); });
-  reactPoll(true);
+  wireReacts();
   $('#nx').onclick=async()=>{ $('#nx').disabled=true; await rpc('cg_next',{p_token:token,p_code:st.code}); lastKey=''; tick(); };
 }
 function scoreboard(){
@@ -365,13 +367,17 @@ function viewFinal(){
 
 /* ---------- reactions ---------- */
 const EMO=['👍','👎','😂','😍','💀','🔥'];
+const reactBar = small => `<div class="reacts${small?' sm':''}">${EMO.map(e=>`<button data-e="${e}" aria-label="React ${e}">${e}</button>`).join('')}</div>`;
+function wireReacts(){ document.querySelectorAll('.reacts button').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const e=b.dataset.e; burst(e,3); SND.play('pop'); navigator.vibrate?.(8);
+    rpc('cg_react',{p_token:token,p_code:st.code,p_emoji:e}).then(r=>{ if(r && r.ok===false && r.why==='slow') toast('Easy, tiger.'); }).catch(()=>{}); });
+  if(!reactTimer) reactPoll(true); }
 let reactAfter=0, reactTimer=null, reactPrimed=false;
 function burst(e,n){ for(let i=0;i<n;i++){ const f=document.createElement('div'); f.className='floater'; f.textContent=e;
   f.style.left=(5+Math.random()*85)+'vw'; f.style.setProperty('--x',(Math.random()*120-60)+'px'); f.style.setProperty('--r',(Math.random()*60-30)+'deg');
   f.style.setProperty('--d',(2.2+Math.random()*1.4)+'s'); f.style.animationDelay=(i*.09)+'s'; f.style.fontSize=(34+Math.random()*26)+'px';
   document.body.appendChild(f); setTimeout(()=>f.remove(),4200); } }
 function reactPoll(on){ clearInterval(reactTimer); reactTimer=null; if(!on) return;
-  const pull=async()=>{ if(!code || !st || !st.round || st.round.phase!=='reveal'){ reactPoll(false); return; }
+  const pull=async()=>{ if(!code || !st || st.status!=='playing'){ reactPoll(false); return; }
     try{ const list=await rpc('cg_reacts',{p_token:token,p_code:code,p_after:reactAfter});
       for(const r of list){ reactAfter=Math.max(reactAfter,r.id); if(reactPrimed && r.u!==st.me){ burst(r.e,3); SND.play('pop'); } }
       reactPrimed=true; }catch(e){} };
