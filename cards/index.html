@@ -144,18 +144,36 @@ const SND = (()=>{
     deal(){ const t=ctx.currentTime; noise(t,.25,.07,null,2500); tone(300,t,.25,'triangle',.08,null,900) },
     tick(){ tone(1400,ctx.currentTime,.04,'square',.05) },
     pop(){ const t=ctx.currentTime; tone(500+Math.random()*500,t,.09,'sine',.12,null,1400) },
+    press(){ const t=ctx.currentTime; tone(140,t,.12,'sine',.25,null,70); tone(1250,t,.035,'square',.05); noise(t,.03,.06,null,3000); tone(660,t+.045,.09,'triangle',.07,null,880) },
     vote(){ const t=ctx.currentTime; tone(660,t,.08,'square',.07); tone(990,t+.07,.1,'square',.07) },
     match(){ const t=ctx.currentTime; [523,659,784,1047].forEach((f,i)=>tone(f,t+i*.09,.35,'square',.11)); noise(t+.36,.4,.05) },
     miss(){ const t=ctx.currentTime; tone(392,t,.32,'sawtooth',.09,null,370); tone(349,t+.35,.32,'sawtooth',.09,null,330); tone(311,t+.7,.7,'sawtooth',.09,null,240) },
     win(){ const t=ctx.currentTime; [523,659,784,659,784,1047].forEach((f,i)=>tone(f,t+i*.12,.4,'square',.1)); [0,.2,.4].forEach(d=>noise(t+.7+d,.3,.05)) },
   };
-  const chords=[[220,261.6,329.6],[174.6,220,261.6],[196,246.9,293.7],[164.8,207.7,246.9]];
-  function schedule(){ const spb=60/108/2;
-    while(nextT < ctx.currentTime+.12){ const ch=chords[Math.floor(step/8)%4], i=step%8;
-      if(i%4===0) tone(ch[0]/2,nextT,spb*1.8,'triangle',.22,musicGain);
-      if(i%2===1) tone(ch[(i>>1)%3]*2,nextT,spb*.9,'square',.05,musicGain);
-      noise(nextT,.03,i%2?.025:.045,musicGain,8000);
-      nextT+=spb; step++; } }
+  // swingy jazz loop: ii-V-I-VI walking bass, comped 7th chords, swung ride cymbal
+  const prog=[ [146.8,174.6,220,261.6], [196,246.9,293.7,349.2], [130.8,164.8,196,246.9], [110,138.6,164.8,196] ];
+  const BEAT=60/126;
+  function ep(f,t0,dur,vol){ // soft electric-piano voice: sine + quiet octave sparkle
+    tone(f,t0,dur,'sine',vol,musicGain); tone(f*2,t0,dur*.6,'triangle',vol*.25,musicGain); }
+  function schedule(){
+    while(nextT < ctx.currentTime+.15){
+      const bar=Math.floor(step/8)%4, i=step%8, beat=i>>1, off=i%2;
+      const ch=prog[bar], nxt=prog[(bar+1)%4];
+      const t = nextT + (off ? BEAT*0.66 : 0) - (off ? BEAT*0.5 : 0);
+      if(!off){
+        // walking bass: root, third, fifth, then a half step into the next chord
+        const walk=[ch[0], ch[1], ch[2], nxt[0]*Math.pow(2,1/12)];
+        tone(walk[beat]/2, t, BEAT*.9, 'triangle', .26, musicGain);
+        noise(t, .12, beat%2 ? .035 : .028, musicGain, 7000);            // ride
+        if(beat%2) noise(t, .04, .03, musicGain, 9000);                   // hat chick on 2 and 4
+      } else {
+        noise(t, .07, .02, musicGain, 7500);                              // swung ride skip
+        if(beat===1 || (beat===3 && bar%2)) ch.forEach(f=>ep(f*2, t, BEAT*.7, .035)); // comp on the and-of
+      }
+      if(i===0 && bar===3) ep(ch[3]*4, t+BEAT*2, BEAT*.5, .03);           // little turnaround lick
+      nextT += BEAT/2; step++;
+    }
+  }
   return {
     wantMusic:false,
     get on(){ return on },
@@ -170,6 +188,7 @@ const SND = (()=>{
   };
 })();
 ['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,()=>{ SND.unlock(); if(SND.wantMusic) SND.start(); },{passive:true}));
+document.addEventListener('pointerdown',ev=>{ const b=ev.target.closest('.btn,.chip,.link,.vote'); if(b && b.id!=='lock' && !b.disabled) SND.play('press'); },{passive:true});
 const cued=new Set();
 function sfxOnce(key,name){ if(cued.has(key)) return; cued.add(key); SND.play(name); }
 
