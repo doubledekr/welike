@@ -87,10 +87,17 @@ input.code{text-transform:uppercase;letter-spacing:4px;font-family:Anton;font-si
 .reacts{display:flex;justify-content:space-between;gap:6px;margin-top:12px}
 .reacts button{flex:1;font-size:28px;padding:8px 0;border:3px solid var(--ink);background:var(--card);box-shadow:3px 3px 0 var(--ink);cursor:pointer;transition:transform .08s}
 .reacts button:active{transform:translate(2px,2px) scale(.92);box-shadow:1px 1px 0 var(--ink)}
-.floater{position:fixed;bottom:-60px;font-size:44px;pointer-events:none;z-index:8;animation:rise var(--d,2.6s) cubic-bezier(.2,.6,.4,1) forwards;will-change:transform}
-@keyframes rise{0%{transform:translate(0,0) scale(.6) rotate(0);opacity:1}70%{opacity:1}100%{transform:translate(var(--x,0),-105vh) scale(1.25) rotate(var(--r,0deg));opacity:0}}
+.floater{position:absolute;bottom:-70px;line-height:1;backface-visibility:hidden;font-size:44px;pointer-events:none;z-index:8;animation:rise var(--d,2.6s) cubic-bezier(.2,.6,.4,1) forwards;will-change:transform}
+@keyframes rise{0%{transform:translate3d(0,0,0) scale(.7);opacity:1}75%{opacity:1}100%{transform:translate3d(var(--x,0),-110vh,0) scale(1.15) rotate(var(--r,0deg));opacity:0}}
 @media (prefers-reduced-motion:reduce){.floater{animation-duration:1.2s}}
 .reacts.sm{margin-top:8px}.reacts.sm button{font-size:22px;padding:5px 0}
+#rail{position:fixed;right:calc(6px + env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;z-index:7;
+ padding:6px 4px;background:rgba(244,239,228,.85);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}
+#rail button{width:38px;height:38px;font-size:22px;line-height:1;border:0;background:none;cursor:pointer;transition:transform .08s}
+#rail button:active{transform:scale(.8)}
+@media (min-width:560px){#rail{right:calc(50% - 280px)}}
+#fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:8;contain:strict}
+#app{padding-right:56px}
 </style>
 </head>
 <body>
@@ -109,13 +116,15 @@ async function rpc(fn, args){
 }
 function toast(m){ const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
 
-let token = store.get('oh_token'), me = null, code = null, st = null, poll = null, skew = 0, sel = null, lastKey = '';
+let token = store.get('oh_token'), me = null, code = null, st = null, poll = null, skew = 0, sel = null, lastKey = '', curView = '';
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 
 const mast = `<div class="mast"><div class="logo"><span>Other</span> Half</div><div style="display:flex;align-items:center;gap:10px"><button id="snd" class="chip" style="padding:6px 8px"></button><div class="tag">Beta</div></div></div>`;
-function render(html){ const end = code && st && st.status!=='finished' ? `<button class="link" id="endg" style="margin:0 0 10px;text-align:right">End game</button>` : '';
-  $('#app').innerHTML = mast + end + `<div class="fade" style="display:flex;flex-direction:column;flex:1">${html}</div>`;
+let lastFade='';
+function render(html){ const fade = curView!==lastFade; lastFade=curView; const end = code && st && st.status!=='finished' ? `<button class="link" id="endg" style="margin:0 0 10px;text-align:right">End game</button>` : '';
+  $('#app').innerHTML = mast + end + `<div class="${fade?'fade':''}" style="display:flex;flex-direction:column;flex:1">${html}</div>` + (code && st && st.status==='playing' ? rail() : '');
   const e=$('#endg'); if(e) e.onclick=endGame;
+  if($('#rail')) wireReacts();
   const sb=$('#snd'); sb.textContent=SND.on?'Sound on':'Sound off'; sb.onclick=()=>{ const v=SND.toggle(); sb.textContent=v?'Sound on':'Sound off'; if(v && st && st.status==='playing' && st.round && ['pick','vote'].includes(st.round.phase)) SND.start(); }; }
 async function endGame(){ const e=$('#endg');
   if(e.dataset.sure!=='1'){ e.dataset.sure='1'; e.textContent='Tap again to end it for everyone'; setTimeout(()=>{ if(e.isConnected){e.dataset.sure='';e.textContent='End game'} },3000); return; }
@@ -125,6 +134,16 @@ async function endGame(){ const e=$('#endg');
 const SND = (()=>{
   let ctx=null, master=null, musicGain=null, on = store.get('oh_sound')!=='off', playing=false, timerId=null, step=0, nextT=0;
   try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+  let keep=null;
+  function silentLoop(){ // an HTML audio loop switches iOS into "playback" so the silent switch can't mute the game
+    if(keep) { keep.play().catch(()=>{}); return; }
+    try{ const n=8000, buf=new ArrayBuffer(44+n*2), v=new DataView(buf), w=(o,str)=>{ for(let i=0;i<str.length;i++) v.setUint8(o+i,str.charCodeAt(i)) };
+      w(0,'RIFF'); v.setUint32(4,36+n*2,true); w(8,'WAVE'); w(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+      v.setUint32(24,8000,true); v.setUint32(28,16000,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,'data'); v.setUint32(40,n*2,true);
+      keep=new Audio(URL.createObjectURL(new Blob([buf],{type:'audio/wav'}))); keep.loop=true; keep.setAttribute('playsinline',''); keep.volume=.01; keep.play().catch(()=>{}); }catch(e){} }
+  function revive(){ if(!ctx) return; if(ctx.state==='running') return;
+    ctx.resume().catch(()=>{}); setTimeout(()=>{ if(ctx && ctx.state!=='running' && on){ try{ctx.close()}catch(e){} ctx=null; const was=playing; playing=false; clearInterval(timerId); ensure(); if(was||SND.wantMusic) SND.start(); } },400); }
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ revive(); if(keep) keep.play().catch(()=>{}); } });
   function ensure(){ if(!on) return null;
     if(!ctx){ try{ ctx=new (window.AudioContext||window.webkitAudioContext)(); master=ctx.createGain(); master.gain.value=.55;
       const hp=ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=120; const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=5200;
@@ -181,7 +200,7 @@ const SND = (()=>{
     wantMusic:false,
     get on(){ return on },
     toggle(){ on=!on; store.set('oh_sound',on?'on':'off'); if(!on) this.stop(); else ensure(); return on },
-    unlock(){ ensure() },
+    unlock(){ if(!on) return; silentLoop(); ensure(); revive(); },
     play(name){ if(!ensure()) return; try{ fx[name]&&fx[name]() }catch(e){} },
     start(){ this.wantMusic=true; if(!ensure()||playing) return;
       if(ctx.state!=='running'){ ctx.resume().then(()=>{ if(this.wantMusic && ctx.state==='running') this.start(); }).catch(()=>{}); return; } playing=true; nextT=ctx.currentTime+.05; step=0;
@@ -222,6 +241,7 @@ function viewEnter(){
 
 /* ---------- home ---------- */
 function viewHome(fresh){
+  curView='home';
   stopPoll(); SND.start(); code=null; store.del('oh_game');
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   render(`
@@ -258,12 +278,19 @@ async function tick(){
   const key = [s.status, r.no, r.phase, JSON.stringify(s.teams.map(t=>[t.score,t.players.map(p=>p.id+p.picked+p.voted)])), r.mypick, r.myvote].join('|');
   updateTimer();
   if(key===lastKey) return; lastKey=key;
+  // same screen, only other players' progress changed: update the little status chips in place, keep scroll and selection
+  if(s.status==='playing' && r.id){
+    const v = r.phase==='pick' ? (r.mypick?'wait':'pick')+r.id : r.phase==='vote' ? 'vote'+r.id+(r.myvote||'') : 'rev'+r.id;
+    if(v===curView){ refreshStatus(); return; }
+  }
   if(s.status==='lobby') return viewLobby();
   if(s.status==='finished') return viewFinal();
   if(r.phase==='pick') return r.mypick ? viewWaiting() : viewPick();
   if(r.phase==='vote') return viewVote();
   return viewReveal();
 }
+function refreshStatus(){ const box=$('#ppl'); if(!box) return;
+  box.innerHTML = st.teams.flatMap(t=>t.players).map(p=>`<span class="${p.picked?'done':''}">${esc(p.name)}${p.picked?' ✓':''}</span>`).join(''); }
 function updateTimer(){
   const r = st && st.round; const bar = $('#tb'); if(!bar || !r || !r.ends) return;
   const total = r.phase==='vote'?30:60; const left = Math.max(0,(new Date(r.ends).getTime() - (Date.now()+skew))/1000);
@@ -275,6 +302,7 @@ const myTeam = () => st.teams.find(t=>t.mine);
 const partnerName = () => { const t=myTeam(); const p=t&&t.players.find(p=>p.id!==st.me); return p?p.name:'your partner'; };
 
 function viewLobby(){
+  curView='lobby';
   SND.start();
   const mt = myTeam();
   const teams = st.teams.map(t=>{
@@ -304,15 +332,14 @@ function header(){ const r=st.round; return `<div class="tag" style="display:fle
 function viewPick(){
   const r=st.round; if(!r.options) return;
   if(!r.options.some(o=>o.id===sel)) sel=null;
-  sfxOnce('deal'+r.id,'deal'); SND.start();
+  sfxOnce('deal'+r.id,'deal'); SND.start(); curView='pick'+r.id;
   render(`${header()}<div class="timer"><i id="tb"></i></div>
     <div class="who">${!r.spotlight?`Swipe, then pick the card <em>you and ${esc(partnerName())}</em> would both pick.`:r.subject===st.me?`Pick <em>your</em> real answer. ${esc(partnerName())} is trying to guess it.`:`What would <em>${esc(r.subject_name)}</em> pick? Match their answer to score.`}</div>
     <div class="strip" id="strip">${r.options.map(o=>`<div class="ans ${o.id===sel?'sel':''}" data-id="${o.id}"><span>${esc(o.body)}</span><span class="brand">Other Half</span></div>`).join('')}</div>
     <div class="dots" id="dots">${r.options.map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>
     <div class="spacer"></div>
-    ${reactBar(true)}
     <button class="btn" id="lock" ${sel?'':'disabled'}>Lock it in</button>`);
-  updateTimer(); wireReacts();
+  updateTimer();
   const strip=$('#strip');
   strip.onscroll=()=>{ const w=strip.firstElementChild.offsetWidth+12; const i=Math.round(strip.scrollLeft/w); document.querySelectorAll('#dots i').forEach((d,j)=>d.classList.toggle('on',j===i)); };
   document.querySelectorAll('.ans').forEach(a=>a.onclick=()=>{ sel=a.dataset.id; document.querySelectorAll('.ans').forEach(x=>x.classList.toggle('sel',x===a)); $('#lock').disabled=false; SND.play('tap'); navigator.vibrate?.(10); });
@@ -320,28 +347,26 @@ function viewPick(){
 }
 
 function viewWaiting(){
-  const r=st.round; const picked=r.options.find(o=>o.id===r.mypick);
+  const r=st.round; const picked=r.options.find(o=>o.id===r.mypick); curView='wait'+r.id;
   const ppl = st.teams.flatMap(t=>t.players);
   render(`${header()}<div class="timer"><i id="tb"></i></div>
     <div class="wait"><div class="lock">Locked.</div><p class="sub">${!r.spotlight?`Your pick. Fingers crossed ${esc(partnerName())} lands here too:`:r.subject===st.me?`Your answer. Let's see if ${esc(partnerName())} knows you:`:`Your guess for ${esc(r.subject_name)}:`}</p></div>
     <div class="mine-pick">${esc(picked&&picked.body)}</div>
-    <div class="status">${ppl.map(p=>`<span class="${p.picked?'done':''}">${esc(p.name)}${p.picked?' ✓':''}</span>`).join('')}</div>
-    ${reactBar()}
+    <div class="status" id="ppl">${ppl.map(p=>`<span class="${p.picked?'done':''}">${esc(p.name)}${p.picked?' ✓':''}</span>`).join('')}</div>
     <div class="spacer"></div>
     <button class="link" id="chg">Change my pick</button>`);
-  updateTimer(); wireReacts();
+  updateTimer();
   $('#chg').onclick=()=>{ sel=r.mypick; viewPick(); };
 }
 
 function viewVote(){
-  const r=st.round; const others=st.teams.filter(t=>!t.mine);
+  const r=st.round; const others=st.teams.filter(t=>!t.mine); curView='vote'+r.id+(r.myvote||'');
   render(`${header()}<div class="timer"><i id="tb"></i></div>
     <div class="who">Vote for the <em>funniest</em> duo. You can't vote for yourselves.</div>
     ${others.map(t=>`<div class="vote ${r.myvote===t.id?'sel':''}" data-team="${t.id}"><small>${t.players.map(p=>esc(p.name)).join(' + ')}</small>
       ${(t.picks||[]).map(p=>`<div>“${esc(p.card)}”</div>`).join('')||'<div>(no picks, cowards)</div>'}</div>`).join('')}
-    <div class="spacer"></div>
-    ${reactBar(true)}`);
-  updateTimer(); wireReacts();
+    <div class="spacer"></div>`);
+  updateTimer();
   document.querySelectorAll('.vote').forEach(v=>v.onclick=async()=>{ SND.play('vote'); await rpc('cg_vote',{p_token:token,p_round:r.id,p_team:v.dataset.team}); navigator.vibrate?.(10); lastKey=''; tick(); });
 }
 
@@ -352,17 +377,15 @@ function viewReveal(){
   const mine=picks.find(p=>p.user===st.me), theirs=picks.find(p=>p.user!==st.me);
   const hit = mine && theirs && mine.card===theirs.card;
   const r=st.round;
-  SND.stop(); sfxOnce('rev'+r.id, hit?'match':'miss');
+  SND.stop(); sfxOnce('rev'+r.id, hit?'match':'miss'); curView='rev'+r.id;
   render(`${header()}
     <div class="stamp ${hit?'hit':'miss'}">${hit?'Match!':'Miss'}</div>
     <p class="sub" style="text-align:center;font-weight:800">${hit?hitLines[r.no%4]+' +2':missLines[r.no%4]}</p>
     <div class="pair"><div class="pc"><small>${r.spotlight?(r.subject===st.me?'Your answer':'Your guess'):'You picked'}</small>${esc(mine?mine.card:'(nothing)')}</div>
       <div class="pc"><small>${esc(partnerName())}${r.spotlight?(r.subject===st.me?'\'s guess':'\'s answer'):' picked'}</small>${esc(theirs?theirs.card:'(nothing)')}</div></div>
-    ${reactBar()}
     ${scoreboard()}
     <div class="spacer"></div>
     <button class="btn" id="nx">${r.no>=st.rounds?'See who won':'Next round'}</button>`);
-  wireReacts();
   $('#nx').onclick=async()=>{ $('#nx').disabled=true; await rpc('cg_next',{p_token:token,p_code:st.code}); lastKey=''; tick(); };
 }
 function scoreboard(){
@@ -371,7 +394,7 @@ function scoreboard(){
 }
 function viewFinal(){
   const top=[...st.teams].sort((a,b)=>b.score-a.score)[0]; const t=myTeam();
-  SND.stop(); sfxOnce('fin'+st.code,'win');
+  SND.stop(); sfxOnce('fin'+st.code,'win'); curView='final';
   const max=st.rounds*2; const pct=Math.round(t.score/max*100);
   const verdict = st.teams.length>1 ? (top.id===t.id?'You win. Insufferable.':'Lost. Talk about it in the car.')
     : pct>=75?'Certified same brain.':pct>=40?'You know each other… mostly.':'Have you two met?';
@@ -389,15 +412,18 @@ function viewFinal(){
 
 /* ---------- reactions ---------- */
 const EMO=['👍','👎','😂','😍','💀','🔥'];
+const rail = () => `<div id="rail">${EMO.map(e=>`<button data-e="${e}" aria-label="React ${e}">${e}</button>`).join('')}</div>`;
 const reactBar = small => `<div class="reacts${small?' sm':''}">${EMO.map(e=>`<button data-e="${e}" aria-label="React ${e}">${e}</button>`).join('')}</div>`;
-function wireReacts(){ document.querySelectorAll('.reacts button').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const e=b.dataset.e; burst(e,3); SND.play('pop'); navigator.vibrate?.(8);
+function wireReacts(){ document.querySelectorAll('#rail button').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const e=b.dataset.e; burst(e,3); SND.play('pop'); navigator.vibrate?.(8);
     rpc('cg_react',{p_token:token,p_code:st.code,p_emoji:e}).then(r=>{ if(r && r.ok===false && r.why==='slow') toast('Easy, tiger.'); }).catch(()=>{}); });
   if(!reactTimer) reactPoll(true); }
 let reactAfter=0, reactTimer=null, reactPrimed=false;
-function burst(e,n){ for(let i=0;i<n;i++){ const f=document.createElement('div'); f.className='floater'; f.textContent=e;
-  f.style.left=(5+Math.random()*85)+'vw'; f.style.setProperty('--x',(Math.random()*120-60)+'px'); f.style.setProperty('--r',(Math.random()*60-30)+'deg');
-  f.style.setProperty('--d',(2.2+Math.random()*1.4)+'s'); f.style.animationDelay=(i*.09)+'s'; f.style.fontSize=(34+Math.random()*26)+'px';
-  document.body.appendChild(f); setTimeout(()=>f.remove(),4200); } }
+function burst(e,n){ let layer=$('#fx'); if(!layer){ layer=document.createElement('div'); layer.id='fx'; document.body.appendChild(layer); }
+  for(let i=0;i<n;i++){ if(layer.childElementCount>=24) layer.firstElementChild.remove();
+    const f=document.createElement('div'); f.className='floater'; f.textContent=e;
+    f.style.left=(4+Math.random()*80)+'%'; f.style.setProperty('--x',(Math.random()*100-50)+'px'); f.style.setProperty('--r',(Math.random()*50-25)+'deg');
+    f.style.setProperty('--d',(2.2+Math.random()*1.2)+'s'); f.style.animationDelay=(i*.08)+'s'; f.style.fontSize=(32+Math.random()*22)+'px';
+    f.addEventListener('animationend',()=>f.remove()); layer.appendChild(f); } }
 function reactPoll(on){ clearInterval(reactTimer); reactTimer=null; if(!on) return;
   const pull=async()=>{ if(!code || !st || st.status!=='playing'){ reactPoll(false); return; }
     try{ const list=await rpc('cg_reacts',{p_token:token,p_code:code,p_after:reactAfter});
