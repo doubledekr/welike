@@ -150,6 +150,16 @@ label{margin:12px 0 6px}
 .wrow.ok{background:var(--yel)}
 .wrow small{display:block;color:var(--mut);font-weight:600}
 .wmark{font-weight:900;width:14px}
+/* the emoji bar is part of the layout, not floating over it: the game area always ends where the bar begins */
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column}
+#app{flex:1 1 auto;width:100%;height:auto !important;min-height:0;align-self:center}
+#rbar{position:static !important;flex:0 0 auto;width:100%}
+body.rx{padding-bottom:0}
+body.rx #app{padding-bottom:12px !important}
+.bigcode{font-size:52px;margin:6px 0;padding:0}
+.duos{flex:0 1 auto;min-height:0;overflow-y:auto}
+.duo{margin-top:6px;padding:8px 12px}.duo b{font-size:16px}
 </style>
 </head>
 <body>
@@ -370,8 +380,8 @@ function viewLobby(){
     <div class="tag">Game code</div>
     <div class="bigcode">${esc(st.code)}</div>
     <button class="btn alt" id="share">Send code to your partner</button>
-    <label>Duos in the room</label>${teams}
-    <p class="sub" style="margin-top:12px">${mt.players.length<2?'Your partner joins with the code, then taps <b>Pair up</b> on your name.':'You\'re paired. Other couples can join as their own duo.'}</p>
+    <label>Duos in the room</label><div class="duos">${teams}</div>
+    <p class="sub" style="margin-top:8px;font-size:13px">${mt.players.length<2?'Your partner joins with the code, then taps <b>Pair up</b> on your name.':'You\'re paired. Other couples can join as their own duo.'}</p>
     <div class="spacer"></div>
     ${st.host?`<button class="btn" id="start" ${n<2?'disabled':''}>Start the game</button>`:`<p class="sub" style="text-align:center;margin-top:16px">Waiting for the host to start…</p>`}`);
   $('#share').onclick = async () => { const text=`Join my Other Half game: code ${st.code}\n${location.origin+location.pathname}`;
