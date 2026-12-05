@@ -183,7 +183,7 @@ html[class*=splash-] #rbar *,html[class*=splash-] #app>*{visibility:hidden}
 <body>
 <div id="app"></div>
 <script>
-const BUILD='b1796448355';
+const BUILD='b1796448814';
 const URL_ = 'https://gbzximehndzlsbojoqgj.supabase.co/rest/v1/rpc/';
 const KEY = 'sb_publishable_2kr1KUhUST6dUy7JdL-5rA_ERVJaCgI';
 const $ = s => document.querySelector(s);
@@ -378,6 +378,8 @@ async function tick(){
   if(!code) return;
   const t0=Date.now(); let s; try{ s = await rpc('cg_state',{p_token:token,p_code:code}); }catch(e){ return; } const t1=Date.now();
   if(!s.ok){ toast('That game is gone.'); viewHome(); return; }
+  // someone hit Rematch: everyone still on the final screen follows them straight into the new game
+  if(s.status==='finished' && s.rematch && s.rematch!==code){ toast('Rematch! Here we go.'); openGame(s.rematch); return; }
   { const rtt=t1-t0, sample=new Date(s.now).getTime() - (t0+t1)/2;   // server time sits halfway through the round trip
     bestRtt += 2;                                                     // slowly forget old readings so the clock can adapt
     if(rtt <= bestRtt){ bestRtt=rtt; skew = clockSet ? skew*.5 + sample*.5 : sample; clockSet=true; } }
