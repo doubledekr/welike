@@ -110,6 +110,32 @@ body.rx #app{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .intro b{display:block;font-family:Anton,Impact,sans-serif;font-size:clamp(48px,15vw,84px);line-height:.95;text-transform:uppercase;animation:slam .45s cubic-bezier(.2,1.6,.4,1)}
 .intro span{display:block;font-weight:800;font-size:18px;margin-top:12px}
 @keyframes inout{0%{opacity:0}10%{opacity:1}80%{opacity:1}100%{opacity:0;visibility:hidden}}
+/* one screen, no scrolling: compact sizes, the card strip absorbs the slack */
+#app{min-height:0;height:100%;height:100dvh;padding:10px 16px 12px;overflow-y:auto}
+#app>div{min-height:0}
+body.rx #app{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+.mast{padding-bottom:6px;margin-bottom:8px;border-bottom-width:3px}
+.logo{font-size:24px}
+#snd{font-size:11px;padding:5px 7px}
+.mode{flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding:7px 12px;margin:6px 0 4px}
+.mode b{font-size:20px}.mode span{font-size:13px}
+.prompt{font-size:clamp(20px,6.2vw,28px);padding:14px 14px 16px;margin:4px 2px 12px}
+.timer{margin-bottom:8px}
+.who{font-size:13px;margin-bottom:4px}
+.strip{padding:4px 16px 12px;flex:1 1 auto;min-height:0;align-items:stretch}
+.ans{min-height:0;max-height:200px;font-size:clamp(17px,4.8vw,21px);padding:14px}
+.btn{padding:14px;margin-top:10px;font-size:17px}
+.wait{padding:10px 0}.wait .lock{font-size:32px}
+.mine-pick{font-size:18px;margin:8px 0;padding:12px}
+.stamp{font-size:46px;margin:0}
+.pc{min-height:80px;font-size:15px;padding:10px}
+.board{margin-top:8px}.row{padding:6px 0}.row .pts{font-size:22px}
+.vote{margin-top:8px;padding:10px}
+h1{font-size:clamp(32px,10vw,44px);margin:8px 0}
+label{margin:12px 0 6px}
+#rbar{padding:4px 12px calc(4px + env(safe-area-inset-bottom,0px))}
+#rbar button{height:40px;font-size:24px}
+@media (max-height:620px){.prompt{font-size:19px;padding:10px 12px}.mode span{display:none}.ans{font-size:16px}}
 </style>
 </head>
 <body>
@@ -133,8 +159,8 @@ const standalone = matchMedia('(display-mode: standalone)').matches || navigator
 
 const mast = `<div class="mast"><div class="logo"><span>Other</span> Half</div><div style="display:flex;align-items:center;gap:10px"><button id="snd" class="chip" style="padding:6px 8px"></button><div class="tag">Beta</div></div></div>`;
 let lastFade='';
-function render(html){ const fade = curView!==lastFade; lastFade=curView; const end = code && st && st.status!=='finished' ? `<button class="link" id="endg" style="margin:0 0 10px;text-align:right">End game</button>` : '';
-  $('#app').innerHTML = mast + end + `<div class="${fade?'fade':''}" style="display:flex;flex-direction:column;flex:1">${html}</div>`;
+function render(html){ const fade = curView!==lastFade; lastFade=curView; const end = code && st && st.status!=='finished' ? `<button class="link" id="endg" style="margin:0;width:auto;font-size:12px">End game</button>` : '<div class="tag">Beta</div>';
+  $('#app').innerHTML = mast.replace('<div class="tag">Beta</div>', end) + `<div class="${fade?'fade':''}" style="display:flex;flex-direction:column;flex:1">${html}</div>`;
   showBar(!!(code && st && curView!=='home'));
   const e=$('#endg'); if(e) e.onclick=endGame;
   const sb=$('#snd'); sb.textContent=SND.on?'Sound on':'Sound off'; sb.onclick=()=>{ const v=SND.toggle(); sb.textContent=v?'Sound on':'Sound off'; }; }
