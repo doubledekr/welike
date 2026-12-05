@@ -166,6 +166,10 @@ body.rx #app{padding-bottom:12px !important}
 @keyframes pulse{from{transform:scale(.92)}to{transform:scale(1.06)}}
 .intro{inset:auto;top:0;left:0;right:0;bottom:calc(-60px - env(safe-area-inset-bottom,0px));padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 html{background:var(--paper)}
+.dropb{display:flex;flex-direction:column;gap:2px;border:3px solid var(--ink);background:var(--yel);padding:10px 12px;margin:4px 0 4px;box-shadow:4px 4px 0 var(--red)}
+.dropb b{font-family:Anton,Impact,sans-serif;font-size:20px;text-transform:uppercase}.dropb span{font-weight:700;font-size:13px}
+.prompt{position:relative}
+.fresh{position:absolute;top:-12px;right:10px;font:900 11px Inter;letter-spacing:1px;text-transform:uppercase;background:var(--yel);color:var(--ink);border:2px solid var(--ink);padding:3px 7px;transform:rotate(3deg)}
 </style>
 </head>
 <body>
@@ -336,6 +340,7 @@ function viewHome(fresh){
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   render(`
     <h1>Hey, <em>${esc(me.name)}</em>.</h1>
+    <div id="drop" class="dropb" hidden></div>
     <p class="sub">One of you starts a game, the other joins with the code. Sit apart. No peeking.</p>
     <button class="btn" id="new">Start a game</button>
     <label>Or join with a code</label>
@@ -343,6 +348,7 @@ function viewHome(fresh){
     <button class="btn alt" id="join">Join</button>
     ${standalone?'':`<div class="tip"><b>Save it to your Home Screen</b> so you stay you. ${ios?'Tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>.':'Open your browser menu and tap <b>Add to Home screen</b> or <b>Install app</b>.'} If you skip this, clearing your browser could make you a brand-new player.</div>`}
     <div class="spacer"></div>`);
+  rpc('cg_drop_info',{}).then(d=>{ const el=$('#drop'); if(el && d && d.today>0){ el.innerHTML=`<b>Today's drop</b><span>${d.today} brand-new questions just landed. They show up first in your next game.</span>`; el.hidden=false; } }).catch(()=>{});
   $('#new').onclick = async () => { const r = await rpc('cg_create',{p_token:token,p_rounds:8}); if(r.ok){ openGame(r.code) } };
   $('#join').onclick = async () => {
     const c=$('#jc').value.trim(); if(!c) return;
@@ -428,7 +434,7 @@ function header(){ const r=st.round; const me=r.subject===st.me;
   if(r.phase==='pick' && !r.mypick) introOnce(r.id, mode);
   return `<div class="tag" style="display:flex;justify-content:space-between"><span>Round ${r.no} of ${st.rounds}</span><span>${myTeam().score} pts</span></div>
   <div class="mode ${mode.cls}"><b>${mode.big}</b><span>${mode.small}</span></div>
-  <div class="prompt ${mode.cls}">${esc(r.prompt)}</div>`; }
+  <div class="prompt ${mode.cls}">${r.fresh?'<span class="fresh">New today</span>':''}${esc(r.prompt)}</div>`; }
 const introSeen=new Set();
 function introOnce(id,mode){ if(introSeen.has(id)) return; introSeen.add(id);
   const o=document.createElement('div'); o.className='intro '+mode.cls; o.innerHTML=`<div><b>${mode.big}</b><span>${mode.small}</span></div>`;
