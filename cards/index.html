@@ -136,6 +136,20 @@ label{margin:12px 0 6px}
 #rbar{padding:4px 12px calc(4px + env(safe-area-inset-bottom,0px))}
 #rbar button{height:40px;font-size:24px}
 @media (max-height:620px){.prompt{font-size:19px;padding:10px 12px}.mode span{display:none}.ans{font-size:16px}}
+.mode.worse{background:var(--ink);color:var(--red)}
+.mode.worse span{color:#fff}
+.prompt.worse{background:var(--red);color:#fff;box-shadow:6px 6px 0 var(--ink)}
+.intro.worse{background:var(--ink);color:var(--red)}
+.intro.worse span{color:#fff}
+.wpair{display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0;justify-content:center}
+.wopt{font:800 clamp(17px,4.8vw,21px)/1.25 Inter;text-align:left;padding:16px;border:3px solid var(--ink);background:var(--card);box-shadow:4px 4px 0 var(--ink);cursor:pointer;transition:transform .08s}
+.wopt:active,.wopt.sel{background:var(--yel);transform:translate(2px,2px);box-shadow:2px 2px 0 var(--red)}
+.wor{font-family:Anton,Impact,sans-serif;text-transform:uppercase;text-align:center;font-size:18px;color:var(--red)}
+.wlist{display:flex;flex-direction:column;gap:4px;overflow:auto;min-height:0}
+.wrow{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border:2px solid var(--ink);background:var(--card);font-size:14px}
+.wrow.ok{background:var(--yel)}
+.wrow small{display:block;color:var(--mut);font-weight:600}
+.wmark{font-weight:900;width:14px}
 </style>
 </head>
 <body>
@@ -324,6 +338,7 @@ async function tick(){
   }
   if(s.status==='lobby') return viewLobby();
   if(s.status==='finished') return viewFinal();
+  if(r.kind==='worse'){ if(r.phase==='pick') return r.mypick ? viewWaiting() : viewWorse(); return viewWorseReveal(); }
   if(r.phase==='pick') return r.mypick ? viewWaiting() : viewPick();
   if(r.phase==='vote') return viewVote();
   return viewReveal();
@@ -366,7 +381,9 @@ function viewLobby(){
 }
 
 function header(){ const r=st.round; const me=r.subject===st.me;
-  const mode = !r.spotlight ? {cls:'team', big:'Team round', small:'You both pick the same card. Match to score.'}
+  const mode = r.kind==='worse' ? (me ? {cls:'worse', big:'Worse Edition', small:`Surprise round! Tap what you'd hate more. ${esc(partnerName())} is guessing.`}
+                                       : {cls:'worse', big:'Worse Edition', small:`Surprise round! Which would ${esc(r.subject_name)} hate more?`})
+    : !r.spotlight ? {cls:'team', big:'Team round', small:'You both pick the same card. Match to score.'}
     : me ? {cls:'spot', big:'Spotlight: you', small:`Answer honestly. ${esc(partnerName())} is guessing.`}
          : {cls:'spot', big:`Spotlight: ${esc(r.subject_name)}`, small:`Guess what ${esc(r.subject_name)} really picked.`};
   if(r.phase==='pick' && !r.mypick) introOnce(r.id, mode);
@@ -396,7 +413,7 @@ function viewPick(){
 }
 
 function viewWaiting(){
-  const r=st.round; const picked=r.options.find(o=>o.id===r.mypick); curView='wait'+r.id;
+  const r=st.round; const picked = r.kind==='worse' ? {body: (r.subject===st.me?'Your 5 answers are in.':'Your 5 guesses are in.')} : (r.options||[]).find(o=>o.id===r.mypick); curView='wait'+r.id;
   const ppl = st.teams.flatMap(t=>t.players);
   render(`${header()}<div class="timer"><i id="tb"></i></div>
     <div class="wait"><div class="lock">Locked.</div><p class="sub">${!r.spotlight?`Your pick. Fingers crossed ${esc(partnerName())} lands here too:`:r.subject===st.me?`Your answer. Let's see if ${esc(partnerName())} knows you:`:`Your guess for ${esc(r.subject_name)}:`}</p></div>
@@ -421,6 +438,52 @@ function viewVote(){
 
 const hitLines=['Soulmates. Disgusting.','Same brain cell.','Get a room.','Telepathic menaces.'];
 const missLines=['Who even are you?','Couples therapy, aisle 3.','Strangers, apparently.','Yikes. Big yikes.'];
+
+/* ---------- Worse Edition: five quick "which is worse" pairs ---------- */
+let worseRound=null, worseAns=[];
+function viewWorse(){
+  const r=st.round; if(!r.pairs) return;
+  if(worseRound!==r.id){ worseRound=r.id; worseAns=[]; }
+  sfxOnce('deal'+r.id,'deal'); SND.start(); curView='pick'+r.id;
+  const i=worseAns.length, pair=r.pairs[i];
+  if(!pair) return;
+  render(`${header()}<div class="timer"><i id="tb"></i></div>
+    <div class="who">Pair <em>${i+1} of ${r.pairs.length}</em>. ${r.subject===st.me?'Which would you hate more?':'Which would '+esc(r.subject_name)+' hate more?'}</div>
+    <div class="wpair">
+      <button class="wopt" data-c="0">${esc(pair[0])}</button>
+      <div class="wor">or</div>
+      <button class="wopt" data-c="1">${esc(pair[1])}</button>
+    </div>
+    <div class="dots">${r.pairs.map((_,j)=>`<i class="${j<i?'on':''}"></i>`).join('')}</div>
+    <div class="spacer"></div>
+    ${i>0?'<button class="link" id="wback">Undo last</button>':''}`);
+  updateTimer();
+  document.querySelectorAll('.wopt').forEach(b=>b.onclick=async()=>{
+    b.classList.add('sel'); SND.play('tap'); navigator.vibrate?.(10);
+    worseAns.push(+b.dataset.c);
+    if(worseAns.length<r.pairs.length){ setTimeout(viewWorse,160); return; }
+    SND.play('lock');
+    const res=await rpc('cg_worse',{p_token:token,p_round:r.id,p_choices:worseAns}).catch(()=>null);
+    if(!res||!res.ok){ toast('Too late for that round.'); }
+    lastKey=''; tick(); });
+  const bk=$('#wback'); if(bk) bk.onclick=()=>{ worseAns.pop(); viewWorse(); };
+}
+function viewWorseReveal(){
+  const r=st.round, t=myTeam(), w=t.worse||{}, subjId=(t.players.find(p=>p.name===t.subject)||{}).id;
+  const real=w[subjId]||[], guessId=Object.keys(w).find(k=>k!==subjId), guess=guessId?w[guessId]:[];
+  const hits=(r.pairs||[]).filter((_,i)=>real[i]!==undefined && real[i]===guess[i]).length;
+  SND.stop(); sfxOnce('rev'+r.id, hits>=3?'match':'miss'); curView='rev'+r.id;
+  const amSubj=subjId===st.me;
+  render(`${header()}
+    <div class="stamp ${hits>=3?'hit':'miss'}" style="font-size:40px">${hits} of ${(r.pairs||[]).length}</div>
+    <p class="sub" style="text-align:center;font-weight:800;margin-bottom:6px">${hits===5?'Mind readers. +5':hits>=3?`Not bad. +${hits}`:hits>0?`Yikes. +${hits}`:'Total strangers. +0'}</p>
+    <div class="wlist">${(r.pairs||[]).map((p,i)=>{ const ok=real[i]!==undefined && real[i]===guess[i];
+      return `<div class="wrow ${ok?'ok':''}"><span class="wmark">${ok?'✓':'✗'}</span><span><b>${esc(real[i]===undefined?'(no answer)':p[real[i]])}</b>${ok?'':`<small>${amSubj?esc(partnerName())+' guessed':'You guessed'}: ${esc(guess[i]===undefined?'nothing':p[guess[i]])}</small>`}</span></div>`; }).join('')}</div>
+    <div class="spacer"></div>
+    <button class="btn" id="nx">${r.no>=st.rounds?'See who won':'Next round'}</button>`);
+  $('#nx').onclick=async()=>{ $('#nx').disabled=true; await rpc('cg_next',{p_token:token,p_code:st.code}); lastKey=''; tick(); };
+}
+
 function viewReveal(){
   const t=myTeam(); const picks=t.picks||[];
   const mine=picks.find(p=>p.user===st.me), theirs=picks.find(p=>p.user!==st.me);
