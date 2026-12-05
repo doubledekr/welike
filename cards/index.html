@@ -160,6 +160,10 @@ body.rx #app{padding-bottom:12px !important}
 .bigcode{font-size:52px;margin:6px 0;padding:0}
 .duos{flex:0 1 auto;min-height:0;overflow-y:auto}
 .duo{margin-top:6px;padding:8px 12px}.duo b{font-size:16px}
+.drum{text-align:center;padding:24px 0}
+.drum b{display:block;font-family:Anton,Impact,sans-serif;font-size:64px;text-transform:uppercase;animation:pulse .5s ease-in-out infinite alternate}
+.drum span{font-weight:800;color:var(--mut)}
+@keyframes pulse{from{transform:scale(.92)}to{transform:scale(1.06)}}
 </style>
 </head>
 <body>
@@ -227,6 +231,7 @@ const SND = (()=>{
     lock(){ const t=ctx.currentTime; tone(262,t,.18,'sine',.18,null,196); tone(392,t+.06,.2,'sine',.1) },
     deal(){ const t=ctx.currentTime; noise(t,.25,.07,null,2500); tone(300,t,.25,'triangle',.08,null,900) },
     tick(){ tone(988,ctx.currentTime,.07,'sine',.07) },
+    roll(){ const t=ctx.currentTime; for(let i=0;i<14;i++) noise(t+i*.11,.09,.03+i*.004,null,2200); tone(196,t+1.5,.4,'sine',.1,null,262) },
     pop(){ const t=ctx.currentTime; tone(500+Math.random()*500,t,.09,'sine',.12,null,1400) },
     press(){ const t=ctx.currentTime; tone(330,t,.1,'sine',.16,null,240); tone(660,t+.04,.12,'sine',.08,null,880) },
     vote(){ const t=ctx.currentTime; tone(660,t,.08,'square',.07); tone(990,t+.07,.1,'square',.07) },
@@ -493,6 +498,7 @@ function viewWorse(){
   const bk=$('#wback'); if(bk) bk.onclick=()=>{ worseAns.pop(); viewWorse(); };
 }
 function viewWorseReveal(){
+  if(revealGate(viewWorseReveal)) return;
   const r=st.round, t=myTeam(), w=t.worse||{}, subjId=(t.players.find(p=>p.name===t.subject)||{}).id;
   const real=w[subjId]||[], guessId=Object.keys(w).find(k=>k!==subjId), guess=guessId?w[guessId]:[];
   const hits=(r.pairs||[]).filter((_,i)=>real[i]!==undefined && real[i]===guess[i]).length;
@@ -508,7 +514,24 @@ function viewWorseReveal(){
   $('#nx').onclick=async()=>{ $('#nx').disabled=true; await rpc('cg_next',{p_token:token,p_code:st.code}); lastKey=''; tick(); };
 }
 
+
+/* ---------- synced reveal: every phone flips the answer at the same server-clock moment ---------- */
+let gateT=null, gateFor='';
+function revealGate(fn){
+  const r=st.round; if(!r || !r.ends) return false;
+  const wait = new Date(r.ends).getTime() - (Date.now()+skew);
+  if(wait<=25){ return false; }
+  if(gateFor!==r.id || !$('.drum')){
+    SND.stop(); curView='drum'+r.id; gateFor=r.id;
+    render(`${header()}<div class="drum"><b>And&hellip;</b><span>Revealing on both phones</span></div><div class="spacer"></div>`);
+    SND.play('roll');
+  }
+  clearTimeout(gateT); gateT=setTimeout(()=>{ lastKey=''; fn(); }, wait);
+  return true;
+}
+
 function viewReveal(){
+  if(revealGate(viewReveal)) return;
   const t=myTeam(); const picks=t.picks||[];
   const mine=picks.find(p=>p.user===st.me), theirs=picks.find(p=>p.user!==st.me);
   const hit = mine && theirs && mine.card===theirs.card;
