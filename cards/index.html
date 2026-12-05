@@ -123,7 +123,7 @@ const mast = `<div class="mast"><div class="logo"><span>Other</span> Half</div><
 let lastFade='';
 function render(html){ const fade = curView!==lastFade; lastFade=curView; const end = code && st && st.status!=='finished' ? `<button class="link" id="endg" style="margin:0 0 10px;text-align:right">End game</button>` : '';
   $('#app').innerHTML = mast + end + `<div class="${fade?'fade':''}" style="display:flex;flex-direction:column;flex:1">${html}</div>`;
-  showBar(!!(code && st && st.status==='playing'));
+  showBar(!!(code && st && curView!=='home'));
   const e=$('#endg'); if(e) e.onclick=endGame;
   const sb=$('#snd'); sb.textContent=SND.on?'Sound on':'Sound off'; sb.onclick=()=>{ const v=SND.toggle(); sb.textContent=v?'Sound on':'Sound off'; }; }
 async function endGame(){ const e=$('#endg');
@@ -434,7 +434,7 @@ function burst(e,n){ let layer=$('#fx'); if(!layer){ layer=document.createElemen
     f.style.setProperty('--d',(2.2+Math.random()*1.2)+'s'); f.style.animationDelay=(i*.08)+'s'; f.style.fontSize=(32+Math.random()*22)+'px';
     f.addEventListener('animationend',()=>f.remove()); layer.appendChild(f); } }
 function reactPoll(on){ clearInterval(reactTimer); reactTimer=null; if(!on) return;
-  const pull=async()=>{ if(!code || !st || st.status!=='playing'){ reactPoll(false); return; }
+  const pull=async()=>{ if(!code || !st){ reactPoll(false); return; }
     try{ const list=await rpc('cg_reacts',{p_token:token,p_code:code,p_after:reactAfter});
       for(const r of list){ reactAfter=Math.max(reactAfter,r.id); if(reactPrimed && r.u!==st.me){ burst(r.e,3); SND.play('pop'); } }
       reactPrimed=true; }catch(e){} };
