@@ -106,7 +106,12 @@ let token = store.get('oh_token'), me = null, code = null, st = null, poll = nul
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 
 const mast = `<div class="mast"><div class="logo"><span>Other</span> Half</div><div class="tag">Beta · Issue 001</div></div>`;
-function render(html){ $('#app').innerHTML = mast + `<div class="fade" style="display:flex;flex-direction:column;flex:1">${html}</div>`; }
+function render(html){ const end = code && st && st.status!=='finished' ? `<button class="link" id="endg" style="margin:0 0 10px;text-align:right">End game</button>` : '';
+  $('#app').innerHTML = mast + end + `<div class="fade" style="display:flex;flex-direction:column;flex:1">${html}</div>`;
+  const e=$('#endg'); if(e) e.onclick=endGame; }
+async function endGame(){ const e=$('#endg');
+  if(e.dataset.sure!=='1'){ e.dataset.sure='1'; e.textContent='Tap again to end it for everyone'; setTimeout(()=>{ if(e.isConnected){e.dataset.sure='';e.textContent='End game'} },3000); return; }
+  await rpc('cg_end',{p_token:token,p_code:code}).catch(()=>{}); viewHome(); }
 
 /* ---------- entry ---------- */
 function viewEnter(){
@@ -283,7 +288,7 @@ function viewFinal(){
     ${scoreboard()}
     <div class="spacer"></div>
     <button class="btn" id="rm">Rematch</button>
-    <button class="btn alt" id="hm">Home</button>`);
+    <button class="btn alt" id="hm">New game</button>`);
   $('#rm').onclick=async()=>{ const r=await rpc('cg_rematch',{p_token:token,p_code:st.code}); if(r.ok) openGame(r.code); };
   $('#hm').onclick=()=>viewHome();
 }
