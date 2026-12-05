@@ -114,7 +114,7 @@ function viewEnter(){
   const pre = new URLSearchParams(location.search).get('invite') || '';
   render(`
     <h1>Do you <em>really</em> know your other half?</h1>
-    <p class="sub">Pick the card your partner would pick. Match and you score. Get roasted if you don't.</p>
+    <p class="sub">You both pick the card you think you'd both pick. Land on the same one and you score. Miss and you get roasted.</p>
     <label>Invite code</label><input id="ic" class="code" maxlength="10" value="${esc(pre)}" autocomplete="off">
     <label>Your name</label><input id="nm" maxlength="24" autocomplete="off" placeholder="What your partner calls you">
     <div id="nh" class="hint"></div>
@@ -209,13 +209,13 @@ function viewLobby(){
 }
 
 function header(){ const r=st.round; return `<div class="tag" style="display:flex;justify-content:space-between"><span>Round ${r.no} of ${st.rounds}</span><span>${myTeam().score} pts</span></div>
-  <div class="prompt"><span class="kick">${r.phase==='pick'?'What would '+esc(partnerName())+' pick?':'The prompt'}</span>${esc(r.prompt)}</div>`; }
+  <div class="prompt"><span class="kick">${r.phase==='pick'?'Pick the card you\'d both pick':'The prompt'}</span>${esc(r.prompt)}</div>`; }
 
 function viewPick(){
   const r=st.round; if(!r.options) return;
   if(!r.options.some(o=>o.id===sel)) sel=null;
   render(`${header()}<div class="timer"><i id="tb"></i></div>
-    <div class="who">Swipe, then pick the card <em>${esc(partnerName())}</em> would pick.</div>
+    <div class="who">Swipe, then pick the card <em>you and ${esc(partnerName())}</em> would both pick.</div>
     <div class="strip" id="strip">${r.options.map(o=>`<div class="ans ${o.id===sel?'sel':''}" data-id="${o.id}"><span>${esc(o.body)}</span><span class="brand">Other Half</span></div>`).join('')}</div>
     <div class="dots" id="dots">${r.options.map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>
     <div class="spacer"></div>
@@ -231,7 +231,7 @@ function viewWaiting(){
   const r=st.round; const picked=r.options.find(o=>o.id===r.mypick);
   const ppl = st.teams.flatMap(t=>t.players);
   render(`${header()}<div class="timer"><i id="tb"></i></div>
-    <div class="wait"><div class="lock">Locked.</div><p class="sub">Your bet on ${esc(partnerName())}:</p></div>
+    <div class="wait"><div class="lock">Locked.</div><p class="sub">Your pick. Fingers crossed ${esc(partnerName())} lands here too:</p></div>
     <div class="mine-pick">${esc(picked&&picked.body)}</div>
     <div class="status">${ppl.map(p=>`<span class="${p.picked?'done':''}">${esc(p.name)}${p.picked?' ✓':''}</span>`).join('')}</div>
     <div class="spacer"></div>
@@ -261,8 +261,8 @@ function viewReveal(){
   render(`${header()}
     <div class="stamp ${hit?'hit':'miss'}">${hit?'Match!':'Miss'}</div>
     <p class="sub" style="text-align:center;font-weight:800">${hit?hitLines[r.no%4]+' +2':missLines[r.no%4]}</p>
-    <div class="pair"><div class="pc"><small>You bet</small>${esc(mine?mine.card:'(nothing)')}</div>
-      <div class="pc"><small>${esc(partnerName())} bet</small>${esc(theirs?theirs.card:'(nothing)')}</div></div>
+    <div class="pair"><div class="pc"><small>You picked</small>${esc(mine?mine.card:'(nothing)')}</div>
+      <div class="pc"><small>${esc(partnerName())} picked</small>${esc(theirs?theirs.card:'(nothing)')}</div></div>
     ${scoreboard()}
     <div class="spacer"></div>
     <button class="btn" id="nx">${r.no>=st.rounds?'See who won':'Next round'}</button>`);
