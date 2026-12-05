@@ -174,11 +174,16 @@ html.splash-team,html.splash-team body{background:var(--yel)}
 html.splash-spot,html.splash-spot body{background:var(--red)}
 html.splash-worse,html.splash-worse body{background:var(--ink)}
 .intro{position:fixed;top:0;left:0;right:0;bottom:auto;height:100vh;height:100lvh;min-height:100%}
+html.splash-team #rbar,html.splash-team #app{background:var(--yel);border-color:var(--yel)}
+html.splash-spot #rbar,html.splash-spot #app{background:var(--red);border-color:var(--red)}
+html.splash-worse #rbar,html.splash-worse #app{background:var(--ink);border-color:var(--ink)}
+html[class*=splash-] #rbar *,html[class*=splash-] #app>*{visibility:hidden}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
+const BUILD='b1796448355';
 const URL_ = 'https://gbzximehndzlsbojoqgj.supabase.co/rest/v1/rpc/';
 const KEY = 'sb_publishable_2kr1KUhUST6dUy7JdL-5rA_ERVJaCgI';
 const $ = s => document.querySelector(s);
@@ -369,6 +374,7 @@ function stopPoll(){ if(poll) clearInterval(poll); poll=null; }
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden && code) tick(); });
 
 async function tick(){
+  if(updateReady) maybeReload();
   if(!code) return;
   const t0=Date.now(); let s; try{ s = await rpc('cg_state',{p_token:token,p_code:code}); }catch(e){ return; } const t1=Date.now();
   if(!s.ok){ toast('That game is gone.'); viewHome(); return; }
@@ -622,6 +628,19 @@ function reactPoll(on){ clearInterval(reactTimer); reactTimer=null; if(!on) retu
       for(const r of list){ reactAfter=Math.max(reactAfter,r.id); if(reactPrimed && r.u!==st.me){ burst(r.e,3); SND.play('pop'); } }
       reactPrimed=true; }catch(e){} };
   pull(); reactTimer=setInterval(pull,700); }
+
+
+/* ---------- auto-update: pick up new versions without force-closing the app ---------- */
+let updateReady=false;
+async function checkUpdate(){ try{
+  const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();
+  const m=t.match(/const BUILD='([^']+)'/); if(m && m[1]!==BUILD) updateReady=true; }catch(e){}
+  maybeReload(); }
+function maybeReload(){ if(!updateReady) return;
+  const busy = st && st.status==='playing' && st.round && (st.round.phase==='pick' || st.round.phase==='vote') && !$('.drum');
+  if(!busy) location.reload(); }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkUpdate(); });
+setInterval(checkUpdate, 60000);
 
 /* ---------- boot ---------- */
 (async()=>{
