@@ -467,7 +467,7 @@ function viewWaiting(){
 function viewVote(){
   const r=st.round; const others=st.teams.filter(t=>!t.mine); curView='vote'+r.id+(r.myvote||'');
   render(`${header()}<div class="timer"><i id="tb"></i></div>
-    <div class="who">Vote for the <em>funniest</em> duo. You can't vote for yourselves.</div>
+    <div class="who">Vote for the <em>funniest</em> duo. Doesn't change the score; it crowns the Funniest Couple at the end.</div>
     ${others.map(t=>`<div class="vote ${r.myvote===t.id?'sel':''}" data-team="${t.id}"><small>${t.players.map(p=>esc(p.name)).join(' + ')}</small>
       ${(t.picks||[]).map(p=>`<div>“${esc(p.card)}”</div>`).join('')||'<div>(no picks, cowards)</div>'}</div>`).join('')}
     <div class="spacer"></div>`);
@@ -558,7 +558,7 @@ function viewReveal(){
   $('#nx').onclick=async()=>{ $('#nx').disabled=true; await rpc('cg_next',{p_token:token,p_code:st.code}); lastKey=''; tick(); };
 }
 function scoreboard(){
-  const rows=[...st.teams].sort((a,b)=>b.score-a.score).map(t=>`<div class="row ${t.mine?'me':''}"><span>${t.players.map(p=>esc(p.name)).join(' + ')}${t.votes?` <small style="color:var(--red)">+${t.votes} funny</small>`:''}</span><span class="pts">${t.score}</span></div>`).join('');
+  const rows=[...st.teams].sort((a,b)=>b.score-a.score).map(t=>`<div class="row ${t.mine?'me':''}"><span>${t.players.map(p=>esc(p.name)).join(' + ')}${t.votes?` <small style="color:var(--red)">${t.votes} 😂</small>`:''}</span><span class="pts">${t.score}</span></div>`).join('');
   return `<div class="board"><div class="tag">Scoreboard</div>${rows}</div>`;
 }
 function viewFinal(){
@@ -569,6 +569,9 @@ function viewFinal(){
     : pct>=75?'Certified same brain.':pct>=40?'You know each other… mostly.':'Have you two met?';
   render(`<div class="tag">Final edition</div>
     <h1>${esc(verdict)}</h1>
+    ${(()=>{ if(st.teams.length<3) return ''; const top=Math.max(...st.teams.map(t=>t.funny||0)); if(!top) return '';
+      const w=st.teams.filter(t=>(t.funny||0)===top);
+      return `<div class="mode team" style="margin-bottom:6px"><b>😂 Funniest Couple</b><span>${w.map(t=>t.players.map(p=>esc(p.name)).join(' + ')).join(' and ')} · ${top} vote${top===1?'':'s'}</span></div>`; })()}
     <p class="sub">${st.teams.length===1?`You matched ${t.score/2} of ${st.rounds} rounds.`:''}</p>
     ${scoreboard()}
     <div class="spacer"></div>
