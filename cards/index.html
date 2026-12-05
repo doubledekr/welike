@@ -164,6 +164,8 @@ body.rx #app{padding-bottom:12px !important}
 .drum b{display:block;font-family:Anton,Impact,sans-serif;font-size:64px;text-transform:uppercase;animation:pulse .5s ease-in-out infinite alternate}
 .drum span{font-weight:800;color:var(--mut)}
 @keyframes pulse{from{transform:scale(.92)}to{transform:scale(1.06)}}
+.intro{inset:auto;top:0;left:0;right:0;bottom:calc(-60px - env(safe-area-inset-bottom,0px));padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+html{background:var(--paper)}
 </style>
 </head>
 <body>
@@ -182,6 +184,7 @@ async function rpc(fn, args){
 }
 function toast(m){ const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
 
+let bestRtt=1e9, clockSet=false;
 let token = store.get('oh_token'), me = null, code = null, st = null, poll = null, skew = 0, sel = null, lastKey = '', curView = '';
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 
@@ -231,7 +234,7 @@ const SND = (()=>{
     lock(){ const t=ctx.currentTime; tone(262,t,.18,'sine',.18,null,196); tone(392,t+.06,.2,'sine',.1) },
     deal(){ const t=ctx.currentTime; noise(t,.25,.07,null,2500); tone(300,t,.25,'triangle',.08,null,900) },
     tick(){ tone(988,ctx.currentTime,.07,'sine',.07) },
-    roll(){ const t=ctx.currentTime; for(let i=0;i<14;i++) noise(t+i*.11,.09,.03+i*.004,null,2200); tone(196,t+1.5,.4,'sine',.1,null,262) },
+    roll(){},
     pop(){ const t=ctx.currentTime; tone(500+Math.random()*500,t,.09,'sine',.12,null,1400) },
     press(){ const t=ctx.currentTime; tone(330,t,.1,'sine',.16,null,240); tone(660,t+.04,.12,'sine',.08,null,880) },
     vote(){ const t=ctx.currentTime; tone(660,t,.08,'square',.07); tone(990,t+.07,.1,'square',.07) },
@@ -276,7 +279,12 @@ const SND = (()=>{
     const SD=BEAT/2, now=(Date.now()+(typeof skew==='number'?skew:0))/1000, lat=(ctx.outputLatency||ctx.baseLatency||0);
     const ideal=ctx.currentTime + (step*SD-now) - lat;   // when the next queued step *should* sound
     if(Math.abs(ideal-nextT)>.04) nextT=Math.max(ctx.currentTime+.01, ideal); }
+  function rollTo(serverMs){ if(!ensure()) return; const now=Date.now()+skew, lat=(ctx.outputLatency||ctx.baseLatency||0);
+    const STEP=110; let k=Math.ceil(now/STEP); const total=Math.max(1,(serverMs-now)/STEP);
+    for(; k*STEP<serverMs-20; k++){ const at=ctx.currentTime+(k*STEP-now)/1000-lat; if(at<ctx.currentTime) continue;
+      const prog=1-((serverMs-k*STEP)/STEP)/total; noise(at,.08,.02+prog*.05,null,2200); } }
   return {
+    rollTo,
     realign,
     wantMusic:false,
     get on(){ return on },
@@ -352,9 +360,11 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden && code) 
 
 async function tick(){
   if(!code) return;
-  let s; try{ s = await rpc('cg_state',{p_token:token,p_code:code}); }catch(e){ return; }
+  const t0=Date.now(); let s; try{ s = await rpc('cg_state',{p_token:token,p_code:code}); }catch(e){ return; } const t1=Date.now();
   if(!s.ok){ toast('That game is gone.'); viewHome(); return; }
-  skew = new Date(s.now).getTime() - Date.now();
+  { const rtt=t1-t0, sample=new Date(s.now).getTime() - (t0+t1)/2;   // server time sits halfway through the round trip
+    bestRtt += 2;                                                     // slowly forget old readings so the clock can adapt
+    if(rtt <= bestRtt){ bestRtt=rtt; skew = clockSet ? skew*.5 + sample*.5 : sample; clockSet=true; } }
   st = s;
   const r = s.round || {};
   const key = [s.status, r.no, r.phase, JSON.stringify(s.teams.map(t=>[t.score,t.players.map(p=>p.id+p.picked+p.voted)])), r.mypick, r.myvote].join('|');
@@ -524,7 +534,7 @@ function revealGate(fn){
   if(gateFor!==r.id || !$('.drum')){
     SND.stop(); curView='drum'+r.id; gateFor=r.id;
     render(`${header()}<div class="drum"><b>And&hellip;</b><span>Revealing on both phones</span></div><div class="spacer"></div>`);
-    SND.play('roll');
+    SND.rollTo(new Date(r.ends).getTime());
   }
   clearTimeout(gateT); gateT=setTimeout(()=>{ lastKey=''; fn(); }, wait);
   return true;
