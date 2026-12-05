@@ -15,3 +15,5 @@
   Cache-Control: no-cache
 /s/*
   Cache-Control: no-cache
+/cards/*
+  Cache-Control: no-cache

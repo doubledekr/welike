@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Other Half">
+<meta name="theme-color" content="#111">
+<title>Other Half</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#111;--paper:#f4efe4;--red:#ff2d3d;--yel:#ffe14d;--mut:#6b655a;--card:#fffdf7}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--paper);color:var(--ink);font-family:Inter,system-ui,sans-serif;overscroll-behavior:none}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+ background-image:radial-gradient(rgba(0,0,0,.06) 1px,transparent 1px);background-size:4px 4px}
+#app{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:16px}
+.mast{display:flex;align-items:center;justify-content:space-between;border-bottom:4px solid var(--ink);padding-bottom:8px;margin-bottom:14px}
+.logo{font-family:Anton,Impact,sans-serif;font-size:30px;letter-spacing:.5px;line-height:1;text-transform:uppercase}
+.logo span{background:var(--red);color:#fff;padding:0 6px;transform:rotate(-2deg);display:inline-block}
+.tag{font-size:11px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;color:var(--mut)}
+h1{font-family:Anton,Impact,sans-serif;font-size:44px;line-height:.95;text-transform:uppercase;margin:12px 0}
+h1 em{font-style:normal;background:var(--yel);padding:0 4px}
+p.sub{font-size:15px;color:var(--mut);font-weight:500;line-height:1.4}
+label{display:block;font-size:11px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;margin:18px 0 6px}
+input{width:100%;font:700 22px Inter;padding:14px;border:3px solid var(--ink);background:var(--card);border-radius:0;text-transform:none;outline:none}
+input.code{text-transform:uppercase;letter-spacing:4px;font-family:Anton;font-size:28px}
+.hint{font-size:13px;font-weight:700;min-height:18px;margin-top:6px}
+.hint.bad{color:var(--red)}.hint.ok{color:#178a3a}
+.btn{display:block;width:100%;font:900 18px Inter;text-transform:uppercase;letter-spacing:1px;padding:17px;border:3px solid var(--ink);
+ background:var(--ink);color:#fff;margin-top:16px;box-shadow:5px 5px 0 var(--red);cursor:pointer;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--red)}
+.btn.alt{background:var(--card);color:var(--ink);box-shadow:5px 5px 0 var(--ink)}
+.btn[disabled]{opacity:.35;pointer-events:none}
+.spacer{flex:1}
+.bigcode{font-family:Anton;font-size:72px;letter-spacing:8px;text-align:center;background:var(--yel);border:3px solid var(--ink);margin:10px 0;padding:4px 0}
+.duo{border:3px solid var(--ink);background:var(--card);padding:12px 14px;margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.duo.mine{background:var(--yel)}
+.duo b{font-size:17px}.duo small{font-size:12px;color:var(--mut);font-weight:700}
+.chip{font:900 12px Inter;text-transform:uppercase;padding:8px 10px;border:2px solid var(--ink);background:#fff;cursor:pointer}
+.prompt{background:var(--ink);color:#fff;padding:22px 18px 26px;font-family:Anton;font-size:31px;line-height:1.1;text-transform:uppercase;
+ transform:rotate(-1.2deg);box-shadow:6px 6px 0 var(--red);margin:6px 4px 18px;position:relative}
+.prompt .kick{display:block;font:900 11px Inter;letter-spacing:2px;color:var(--yel);margin-bottom:8px}
+.timer{height:6px;background:rgba(0,0,0,.12);margin-bottom:12px;overflow:hidden}
+.timer i{display:block;height:100%;background:var(--red);transition:width 1s linear}
+.who{font-size:14px;font-weight:700;margin-bottom:10px}
+.who em{font-style:normal;background:var(--yel);padding:0 4px}
+.strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 16px 18px;margin:0 -16px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.ans{flex:0 0 72%;scroll-snap-align:center;min-height:190px;background:var(--card);border:3px solid var(--ink);padding:18px;
+ font:800 22px/1.2 Inter;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:transform .15s,background .15s;box-shadow:4px 4px 0 var(--ink)}
+.ans:nth-child(odd){transform:rotate(.8deg)}.ans:nth-child(even){transform:rotate(-.8deg)}
+.ans .brand{font:900 10px Inter;letter-spacing:2px;color:var(--mut);text-transform:uppercase}
+.ans.sel{background:var(--yel);transform:rotate(0) translateY(-6px);box-shadow:6px 10px 0 var(--red)}
+.dots{display:flex;justify-content:center;gap:6px;margin-top:-6px}
+.dots i{width:7px;height:7px;background:rgba(0,0,0,.2)}.dots i.on{background:var(--ink)}
+.wait{text-align:center;padding:30px 0}
+.wait .lock{font-family:Anton;font-size:40px;text-transform:uppercase}
+.mine-pick{background:var(--card);border:3px solid var(--ink);padding:16px;font:800 20px/1.25 Inter;margin:14px 0;box-shadow:4px 4px 0 var(--ink)}
+.status{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.status span{font:900 12px Inter;text-transform:uppercase;padding:6px 10px;border:2px solid var(--ink)}
+.status span.done{background:var(--ink);color:#fff}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.pc{background:var(--card);border:3px solid var(--ink);padding:12px;font:800 16px/1.2 Inter;min-height:120px}
+.pc small{display:block;font:900 10px Inter;letter-spacing:1.5px;text-transform:uppercase;color:var(--mut);margin-bottom:6px}
+.stamp{font-family:Anton;font-size:60px;text-align:center;text-transform:uppercase;transform:rotate(-6deg);margin:6px 0 4px;
+ animation:slam .45s cubic-bezier(.2,1.6,.4,1)}
+.stamp.hit{color:var(--red);text-shadow:3px 3px 0 var(--ink)}.stamp.miss{color:var(--mut)}
+@keyframes slam{0%{transform:scale(3) rotate(-14deg);opacity:0}100%{transform:scale(1) rotate(-6deg);opacity:1}}
+.board{border-top:4px solid var(--ink);margin-top:16px;padding-top:6px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:2px dashed rgba(0,0,0,.2);font-weight:800}
+.row .pts{font-family:Anton;font-size:26px}
+.row.me{background:var(--yel);margin:0 -6px;padding:10px 6px}
+.vote{border:3px solid var(--ink);background:var(--card);padding:12px;margin-top:12px;cursor:pointer;box-shadow:4px 4px 0 var(--ink)}
+.vote.sel{background:var(--yel);box-shadow:4px 4px 0 var(--red)}
+.vote small{font:900 11px Inter;letter-spacing:1.5px;text-transform:uppercase;color:var(--mut)}
+.vote div{font:800 16px/1.25 Inter;margin-top:4px}
+.tip{border:3px dashed var(--ink);padding:14px;margin-top:16px;font-size:14px;font-weight:600;line-height:1.45;background:rgba(255,255,255,.5)}
+.tip b{font-weight:900}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--red);color:#fff;
+ font:900 14px Inter;padding:12px 16px;border:3px solid var(--ink);z-index:9;max-width:90%;text-align:center}
+.fade{animation:fd .25s ease}@keyframes fd{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.link{background:none;border:0;font:800 13px Inter;text-decoration:underline;color:var(--mut);margin-top:14px;cursor:pointer;width:100%}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const URL_ = 'https://gbzximehndzlsbojoqgj.supabase.co/rest/v1/rpc/';
+const KEY = 'sb_publishable_2kr1KUhUST6dUy7JdL-5rA_ERVJaCgI';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = { get(k){ try{return localStorage.getItem(k)}catch(e){return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch(e){} }, del(k){ try{localStorage.removeItem(k)}catch(e){} } };
+
+async function rpc(fn, args){
+  const r = await fetch(URL_ + fn, { method:'POST', headers:{ apikey:KEY, Authorization:'Bearer '+KEY, 'Content-Type':'application/json' }, body: JSON.stringify(args||{}) });
+  if(!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+function toast(m){ const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
+
+let token = store.get('oh_token'), me = null, code = null, st = null, poll = null, skew = 0, sel = null, lastKey = '';
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+
+const mast = `<div class="mast"><div class="logo"><span>Other</span> Half</div><div class="tag">Beta · Issue 001</div></div>`;
+function render(html){ $('#app').innerHTML = mast + `<div class="fade" style="display:flex;flex-direction:column;flex:1">${html}</div>`; }
+
+/* ---------- entry ---------- */
+function viewEnter(){
+  stopPoll();
+  const pre = new URLSearchParams(location.search).get('invite') || '';
+  render(`
+    <h1>Do you <em>really</em> know your other half?</h1>
+    <p class="sub">Pick the card your partner would pick. Match and you score. Get roasted if you don't.</p>
+    <label>Invite code</label><input id="ic" class="code" maxlength="10" value="${esc(pre)}" autocomplete="off">
+    <label>Your name</label><input id="nm" maxlength="24" autocomplete="off" placeholder="What your partner calls you">
+    <div id="nh" class="hint"></div>
+    <div class="spacer"></div>
+    <button class="btn" id="go">I'm in</button>`);
+  let t; $('#nm').oninput = () => { clearTimeout(t); const v=$('#nm').value.trim(); if(!v){$('#nh').textContent='';return}
+    t=setTimeout(async()=>{ const ok = await rpc('cg_name_ok',{p_name:v}).catch(()=>true);
+      $('#nh').className='hint '+(ok?'ok':'bad'); $('#nh').textContent= ok?'Name is yours.':'Taken. Get creative.'; },350); };
+  $('#go').onclick = async () => {
+    const b=$('#go'); b.disabled=true;
+    try{
+      const r = await rpc('cg_enter',{p_code:$('#ic').value, p_name:$('#nm').value});
+      if(!r.ok){ toast(r.why==='name'?'That name is taken or empty.':'That invite code doesn\'t work.'); b.disabled=false; return; }
+      token=r.token; store.set('oh_token',token); me={id:r.id,name:r.name}; history.replaceState(null,'',location.pathname); viewHome(true);
+    }catch(e){ toast('Connection hiccup. Try again.'); b.disabled=false; }
+  };
+}
+
+/* ---------- home ---------- */
+function viewHome(fresh){
+  stopPoll(); code=null; store.del('oh_game');
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  render(`
+    <h1>Hey, <em>${esc(me.name)}</em>.</h1>
+    <p class="sub">One of you starts a game, the other joins with the code. Sit apart. No peeking.</p>
+    <button class="btn" id="new">Start a game</button>
+    <label>Or join with a code</label>
+    <input id="jc" class="code" maxlength="4" autocomplete="off" placeholder="ABCD">
+    <button class="btn alt" id="join">Join</button>
+    ${standalone?'':`<div class="tip"><b>Save it to your Home Screen</b> so you stay you. ${ios?'Tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>.':'Open your browser menu and tap <b>Add to Home screen</b> or <b>Install app</b>.'} If you skip this, clearing your browser could make you a brand-new player.</div>`}
+    <div class="spacer"></div>`);
+  $('#new').onclick = async () => { const r = await rpc('cg_create',{p_token:token,p_rounds:8}); if(r.ok){ openGame(r.code) } };
+  $('#join').onclick = async () => {
+    const c=$('#jc').value.trim(); if(!c) return;
+    const r = await rpc('cg_join',{p_token:token,p_code:c});
+    if(!r.ok){ toast(r.why==='started'?'That game already started.':'No game with that code.'); return }
+    openGame(r.code);
+  };
+}
+
+/* ---------- game ---------- */
+function openGame(c){ code=c; store.set('oh_game',c); sel=null; lastKey=''; startPoll(); }
+function startPoll(){ stopPoll(); tick(); poll=setInterval(tick,1500); }
+function stopPoll(){ if(poll) clearInterval(poll); poll=null; }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && code) tick(); });
+
+async function tick(){
+  if(!code) return;
+  let s; try{ s = await rpc('cg_state',{p_token:token,p_code:code}); }catch(e){ return; }
+  if(!s.ok){ toast('That game is gone.'); viewHome(); return; }
+  skew = new Date(s.now).getTime() - Date.now();
+  st = s;
+  const r = s.round || {};
+  const key = [s.status, r.no, r.phase, JSON.stringify(s.teams.map(t=>[t.score,t.players.map(p=>p.id+p.picked+p.voted)])), r.mypick, r.myvote].join('|');
+  updateTimer();
+  if(key===lastKey) return; lastKey=key;
+  if(s.status==='lobby') return viewLobby();
+  if(s.status==='finished') return viewFinal();
+  if(r.phase==='pick') return r.mypick ? viewWaiting() : viewPick();
+  if(r.phase==='vote') return viewVote();
+  return viewReveal();
+}
+function updateTimer(){
+  const r = st && st.round; const bar = $('#tb'); if(!bar || !r || !r.ends) return;
+  const total = r.phase==='vote'?30:60; const left = Math.max(0,(new Date(r.ends).getTime() - (Date.now()+skew))/1000);
+  bar.style.width = (left/total*100)+'%';
+}
+const myTeam = () => st.teams.find(t=>t.mine);
+const partnerName = () => { const t=myTeam(); const p=t&&t.players.find(p=>p.id!==st.me); return p?p.name:'your partner'; };
+
+function viewLobby(){
+  const mt = myTeam();
+  const teams = st.teams.map(t=>{
+    const names = t.players.map(p=>esc(p.name)).join(' + ');
+    const canPair = !t.mine && t.players.length===1;
+    return `<div class="duo ${t.mine?'mine':''}"><div><b>${names}</b><br><small>${t.players.length===2?'Ready':'Waiting for their other half'}</small></div>
+      ${canPair?`<button class="chip" data-team="${t.id}">Pair up</button>`:''}</div>`;
+  }).join('');
+  const n = st.teams.reduce((a,t)=>a+t.players.length,0);
+  render(`
+    <div class="tag">Game code</div>
+    <div class="bigcode">${esc(st.code)}</div>
+    <button class="btn alt" id="share">Send code to your partner</button>
+    <label>Duos in the room</label>${teams}
+    <p class="sub" style="margin-top:12px">${mt.players.length<2?'Your partner joins with the code, then taps <b>Pair up</b> on your name.':'You\'re paired. Other couples can join as their own duo.'}</p>
+    <div class="spacer"></div>
+    ${st.host?`<button class="btn" id="start" ${n<2?'disabled':''}>Start the game</button>`:`<p class="sub" style="text-align:center;margin-top:16px">Waiting for the host to start…</p>`}`);
+  $('#share').onclick = async () => { const text=`Join my Other Half game: code ${st.code}\n${location.origin+location.pathname}`;
+    if(navigator.share){ navigator.share({text}).catch(()=>{}) } else { navigator.clipboard?.writeText(text); toast('Copied!') } };
+  document.querySelectorAll('[data-team]').forEach(b=>b.onclick=async()=>{ const r=await rpc('cg_join',{p_token:token,p_code:st.code,p_team:b.dataset.team}); if(!r.ok) toast('That duo is full.'); lastKey=''; tick(); });
+  const sb=$('#start'); if(sb) sb.onclick=async()=>{ sb.disabled=true; const r=await rpc('cg_start',{p_token:token,p_code:st.code}); if(!r.ok){toast('Need at least 2 players.');sb.disabled=false} lastKey=''; tick(); };
+}
+
+function header(){ const r=st.round; return `<div class="tag" style="display:flex;justify-content:space-between"><span>Round ${r.no} of ${st.rounds}</span><span>${myTeam().score} pts</span></div>
+  <div class="prompt"><span class="kick">${r.phase==='pick'?'What would '+esc(partnerName())+' pick?':'The prompt'}</span>${esc(r.prompt)}</div>`; }
+
+function viewPick(){
+  const r=st.round; if(!r.options) return;
+  if(!r.options.some(o=>o.id===sel)) sel=null;
+  render(`${header()}<div class="timer"><i id="tb"></i></div>
+    <div class="who">Swipe, then pick the card <em>${esc(partnerName())}</em> would pick.</div>
+    <div class="strip" id="strip">${r.options.map(o=>`<div class="ans ${o.id===sel?'sel':''}" data-id="${o.id}"><span>${esc(o.body)}</span><span class="brand">Other Half</span></div>`).join('')}</div>
+    <div class="dots" id="dots">${r.options.map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>
+    <div class="spacer"></div>
+    <button class="btn" id="lock" ${sel?'':'disabled'}>Lock it in</button>`);
+  updateTimer();
+  const strip=$('#strip');
+  strip.onscroll=()=>{ const w=strip.firstElementChild.offsetWidth+12; const i=Math.round(strip.scrollLeft/w); document.querySelectorAll('#dots i').forEach((d,j)=>d.classList.toggle('on',j===i)); };
+  document.querySelectorAll('.ans').forEach(a=>a.onclick=()=>{ sel=a.dataset.id; document.querySelectorAll('.ans').forEach(x=>x.classList.toggle('sel',x===a)); $('#lock').disabled=false; navigator.vibrate?.(10); });
+  $('#lock').onclick=async()=>{ $('#lock').disabled=true; const res=await rpc('cg_pick',{p_token:token,p_round:r.id,p_card:sel}); if(!res.ok) toast('Too late for that round.'); lastKey=''; tick(); };
+}
+
+function viewWaiting(){
+  const r=st.round; const picked=r.options.find(o=>o.id===r.mypick);
+  const ppl = st.teams.flatMap(t=>t.players);
+  render(`${header()}<div class="timer"><i id="tb"></i></div>
+    <div class="wait"><div class="lock">Locked.</div><p class="sub">Your bet on ${esc(partnerName())}:</p></div>
+    <div class="mine-pick">${esc(picked&&picked.body)}</div>
+    <div class="status">${ppl.map(p=>`<span class="${p.picked?'done':''}">${esc(p.name)}${p.picked?' ✓':''}</span>`).join('')}</div>
+    <div class="spacer"></div>
+    <button class="link" id="chg">Change my pick</button>`);
+  updateTimer();
+  $('#chg').onclick=()=>{ sel=r.mypick; viewPick(); };
+}
+
+function viewVote(){
+  const r=st.round; const others=st.teams.filter(t=>!t.mine);
+  render(`${header()}<div class="timer"><i id="tb"></i></div>
+    <div class="who">Vote for the <em>funniest</em> duo. You can't vote for yourselves.</div>
+    ${others.map(t=>`<div class="vote ${r.myvote===t.id?'sel':''}" data-team="${t.id}"><small>${t.players.map(p=>esc(p.name)).join(' + ')}</small>
+      ${(t.picks||[]).map(p=>`<div>“${esc(p.card)}”</div>`).join('')||'<div>(no picks, cowards)</div>'}</div>`).join('')}
+    <div class="spacer"></div>`);
+  updateTimer();
+  document.querySelectorAll('.vote').forEach(v=>v.onclick=async()=>{ await rpc('cg_vote',{p_token:token,p_round:r.id,p_team:v.dataset.team}); navigator.vibrate?.(10); lastKey=''; tick(); });
+}
+
+const hitLines=['Soulmates. Disgusting.','Same brain cell.','Get a room.','Telepathic menaces.'];
+const missLines=['Who even are you?','Couples therapy, aisle 3.','Strangers, apparently.','Yikes. Big yikes.'];
+function viewReveal(){
+  const t=myTeam(); const picks=t.picks||[];
+  const mine=picks.find(p=>p.user===st.me), theirs=picks.find(p=>p.user!==st.me);
+  const hit = mine && theirs && mine.card===theirs.card;
+  const r=st.round;
+  render(`${header()}
+    <div class="stamp ${hit?'hit':'miss'}">${hit?'Match!':'Miss'}</div>
+    <p class="sub" style="text-align:center;font-weight:800">${hit?hitLines[r.no%4]+' +2':missLines[r.no%4]}</p>
+    <div class="pair"><div class="pc"><small>You bet</small>${esc(mine?mine.card:'(nothing)')}</div>
+      <div class="pc"><small>${esc(partnerName())} bet</small>${esc(theirs?theirs.card:'(nothing)')}</div></div>
+    ${scoreboard()}
+    <div class="spacer"></div>
+    <button class="btn" id="nx">${r.no>=st.rounds?'See who won':'Next round'}</button>`);
+  $('#nx').onclick=async()=>{ $('#nx').disabled=true; await rpc('cg_next',{p_token:token,p_code:st.code}); lastKey=''; tick(); };
+}
+function scoreboard(){
+  const rows=[...st.teams].sort((a,b)=>b.score-a.score).map(t=>`<div class="row ${t.mine?'me':''}"><span>${t.players.map(p=>esc(p.name)).join(' + ')}${t.votes?` <small style="color:var(--red)">+${t.votes} funny</small>`:''}</span><span class="pts">${t.score}</span></div>`).join('');
+  return `<div class="board"><div class="tag">Scoreboard</div>${rows}</div>`;
+}
+function viewFinal(){
+  const top=[...st.teams].sort((a,b)=>b.score-a.score)[0]; const t=myTeam();
+  const max=st.rounds*2; const pct=Math.round(t.score/max*100);
+  const verdict = st.teams.length>1 ? (top.id===t.id?'You win. Insufferable.':'Lost. Talk about it in the car.')
+    : pct>=75?'Certified same brain.':pct>=40?'You know each other… mostly.':'Have you two met?';
+  render(`<div class="tag">Final edition</div>
+    <h1>${esc(verdict)}</h1>
+    <p class="sub">${st.teams.length===1?`You matched ${t.score/2} of ${st.rounds} rounds.`:''}</p>
+    ${scoreboard()}
+    <div class="spacer"></div>
+    <button class="btn" id="rm">Rematch</button>
+    <button class="btn alt" id="hm">Home</button>`);
+  $('#rm').onclick=async()=>{ const r=await rpc('cg_rematch',{p_token:token,p_code:st.code}); if(r.ok) openGame(r.code); };
+  $('#hm').onclick=()=>viewHome();
+}
+
+/* ---------- boot ---------- */
+(async()=>{
+  if(!token) return viewEnter();
+  try{
+    const r = await rpc('cg_me',{p_token:token});
+    if(!r.ok){ store.del('oh_token'); token=null; return viewEnter(); }
+    me={id:r.id,name:r.name};
+    if(r.game) openGame(r.game); else viewHome();
+  }catch(e){ render(`<h1>No signal.</h1><p class="sub">Couldn't reach the game. Check your connection.</p><button class="btn" onclick="location.reload()">Try again</button>`); }
+})();
+</script>
+</body>
+</html>
