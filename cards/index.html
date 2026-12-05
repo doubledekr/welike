@@ -214,13 +214,13 @@ function viewLobby(){
 }
 
 function header(){ const r=st.round; return `<div class="tag" style="display:flex;justify-content:space-between"><span>Round ${r.no} of ${st.rounds}</span><span>${myTeam().score} pts</span></div>
-  <div class="prompt"><span class="kick">${r.phase==='pick'?'Pick the card you\'d both pick':'The prompt'}</span>${esc(r.prompt)}</div>`; }
+  <div class="prompt"><span class="kick">${r.phase!=='pick'?(r.spotlight?'Spotlight round':'The prompt'):!r.spotlight?'Pick the card you\'d both pick':r.subject===st.me?'Spotlight on you. Be honest.':'Spotlight on '+esc(r.subject_name)+'. Guess their answer.'}</span>${esc(r.prompt)}</div>`; }
 
 function viewPick(){
   const r=st.round; if(!r.options) return;
   if(!r.options.some(o=>o.id===sel)) sel=null;
   render(`${header()}<div class="timer"><i id="tb"></i></div>
-    <div class="who">Swipe, then pick the card <em>you and ${esc(partnerName())}</em> would both pick.</div>
+    <div class="who">${!r.spotlight?`Swipe, then pick the card <em>you and ${esc(partnerName())}</em> would both pick.`:r.subject===st.me?`Pick <em>your</em> real answer. ${esc(partnerName())} is trying to guess it.`:`What would <em>${esc(r.subject_name)}</em> pick? Match their answer to score.`}</div>
     <div class="strip" id="strip">${r.options.map(o=>`<div class="ans ${o.id===sel?'sel':''}" data-id="${o.id}"><span>${esc(o.body)}</span><span class="brand">Other Half</span></div>`).join('')}</div>
     <div class="dots" id="dots">${r.options.map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>
     <div class="spacer"></div>
@@ -236,7 +236,7 @@ function viewWaiting(){
   const r=st.round; const picked=r.options.find(o=>o.id===r.mypick);
   const ppl = st.teams.flatMap(t=>t.players);
   render(`${header()}<div class="timer"><i id="tb"></i></div>
-    <div class="wait"><div class="lock">Locked.</div><p class="sub">Your pick. Fingers crossed ${esc(partnerName())} lands here too:</p></div>
+    <div class="wait"><div class="lock">Locked.</div><p class="sub">${!r.spotlight?`Your pick. Fingers crossed ${esc(partnerName())} lands here too:`:r.subject===st.me?`Your answer. Let's see if ${esc(partnerName())} knows you:`:`Your guess for ${esc(r.subject_name)}:`}</p></div>
     <div class="mine-pick">${esc(picked&&picked.body)}</div>
     <div class="status">${ppl.map(p=>`<span class="${p.picked?'done':''}">${esc(p.name)}${p.picked?' ✓':''}</span>`).join('')}</div>
     <div class="spacer"></div>
@@ -266,8 +266,8 @@ function viewReveal(){
   render(`${header()}
     <div class="stamp ${hit?'hit':'miss'}">${hit?'Match!':'Miss'}</div>
     <p class="sub" style="text-align:center;font-weight:800">${hit?hitLines[r.no%4]+' +2':missLines[r.no%4]}</p>
-    <div class="pair"><div class="pc"><small>You picked</small>${esc(mine?mine.card:'(nothing)')}</div>
-      <div class="pc"><small>${esc(partnerName())} picked</small>${esc(theirs?theirs.card:'(nothing)')}</div></div>
+    <div class="pair"><div class="pc"><small>${r.spotlight?(r.subject===st.me?'Your answer':'Your guess'):'You picked'}</small>${esc(mine?mine.card:'(nothing)')}</div>
+      <div class="pc"><small>${esc(partnerName())}${r.spotlight?(r.subject===st.me?'\'s guess':'\'s answer'):' picked'}</small>${esc(theirs?theirs.card:'(nothing)')}</div></div>
     ${scoreboard()}
     <div class="spacer"></div>
     <button class="btn" id="nx">${r.no>=st.rounds?'See who won':'Next round'}</button>`);
