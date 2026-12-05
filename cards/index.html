@@ -151,7 +151,7 @@ label{margin:12px 0 6px}
 .wrow small{display:block;color:var(--mut);font-weight:600}
 .wmark{font-weight:900;width:14px}
 /* the emoji bar is part of the layout, not floating over it: the game area always ends where the bar begins */
-html,body{height:100%;overflow:hidden}
+html,body{height:100%;height:100dvh;overflow:hidden}
 body{display:flex;flex-direction:column}
 #app{flex:1 1 auto;width:100%;height:auto !important;min-height:0;align-self:center}
 #rbar{position:static !important;flex:0 0 auto;width:100%}
@@ -170,6 +170,10 @@ html{background:var(--paper)}
 .dropb b{font-family:Anton,Impact,sans-serif;font-size:20px;text-transform:uppercase}.dropb span{font-weight:700;font-size:13px}
 .prompt{position:relative}
 .fresh{position:absolute;top:-12px;right:10px;font:900 11px Inter;letter-spacing:1px;text-transform:uppercase;background:var(--yel);color:var(--ink);border:2px solid var(--ink);padding:3px 7px;transform:rotate(3deg)}
+html.splash-team,html.splash-team body{background:var(--yel)}
+html.splash-spot,html.splash-spot body{background:var(--red)}
+html.splash-worse,html.splash-worse body{background:var(--ink)}
+.intro{position:fixed;top:0;left:0;right:0;bottom:auto;height:100vh;height:100lvh;min-height:100%}
 </style>
 </head>
 <body>
@@ -438,7 +442,9 @@ function header(){ const r=st.round; const me=r.subject===st.me;
 const introSeen=new Set();
 function introOnce(id,mode){ if(introSeen.has(id)) return; introSeen.add(id);
   const o=document.createElement('div'); o.className='intro '+mode.cls; o.innerHTML=`<div><b>${mode.big}</b><span>${mode.small}</span></div>`;
-  o.addEventListener('pointerdown',()=>o.remove()); document.body.appendChild(o); setTimeout(()=>o.remove(),1800); }
+  const cls='splash-'+mode.cls, done=()=>{ o.remove(); document.documentElement.classList.remove(cls); };
+  document.documentElement.classList.add(cls);
+  o.addEventListener('pointerdown',done); document.body.appendChild(o); setTimeout(done,1800); }
 
 function viewPick(){
   const r=st.round; if(!r.options) return;
