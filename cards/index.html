@@ -98,6 +98,18 @@ input.code{text-transform:uppercase;letter-spacing:4px;font-family:Anton;font-si
 #rbar[hidden]{display:none}
 body.rx #app{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 #fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:8;contain:strict}
+.mode{display:flex;flex-direction:column;gap:2px;padding:10px 14px;margin:8px 0 4px;border:3px solid var(--ink)}
+.mode b{font-family:Anton,Impact,sans-serif;font-size:26px;line-height:1;text-transform:uppercase}
+.mode span{font-weight:700;font-size:14px}
+.mode.team{background:var(--yel)}
+.mode.spot{background:var(--red);color:#fff}
+.prompt.spot{background:#fff;color:var(--ink);border:4px solid var(--red);box-shadow:6px 6px 0 var(--ink)}
+.intro{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:24px;animation:inout 1.8s ease forwards}
+.intro.team{background:var(--yel)}.intro.spot{background:var(--red);color:#fff}
+.intro div{text-align:center;transform:rotate(-3deg)}
+.intro b{display:block;font-family:Anton,Impact,sans-serif;font-size:clamp(48px,15vw,84px);line-height:.95;text-transform:uppercase;animation:slam .45s cubic-bezier(.2,1.6,.4,1)}
+.intro span{display:block;font-weight:800;font-size:18px;margin-top:12px}
+@keyframes inout{0%{opacity:0}10%{opacity:1}80%{opacity:1}100%{opacity:0;visibility:hidden}}
 </style>
 </head>
 <body>
@@ -327,8 +339,18 @@ function viewLobby(){
   const sb=$('#start'); if(sb) sb.onclick=async()=>{ sb.disabled=true; const r=await rpc('cg_start',{p_token:token,p_code:st.code}); if(!r.ok){toast('Need at least 2 players.');sb.disabled=false} lastKey=''; tick(); };
 }
 
-function header(){ const r=st.round; return `<div class="tag" style="display:flex;justify-content:space-between"><span>Round ${r.no} of ${st.rounds}</span><span>${myTeam().score} pts</span></div>
-  <div class="prompt"><span class="kick">${r.phase!=='pick'?(r.spotlight?'Spotlight round':'The prompt'):!r.spotlight?'Pick the card you\'d both pick':r.subject===st.me?'Spotlight on you. Be honest.':'Spotlight on '+esc(r.subject_name)+'. Guess their answer.'}</span>${esc(r.prompt)}</div>`; }
+function header(){ const r=st.round; const me=r.subject===st.me;
+  const mode = !r.spotlight ? {cls:'team', big:'Team round', small:'You both pick the same card. Match to score.'}
+    : me ? {cls:'spot', big:'Spotlight: you', small:`Answer honestly. ${esc(partnerName())} is guessing.`}
+         : {cls:'spot', big:`Spotlight: ${esc(r.subject_name)}`, small:`Guess what ${esc(r.subject_name)} really picked.`};
+  if(r.phase==='pick' && !r.mypick) introOnce(r.id, mode);
+  return `<div class="tag" style="display:flex;justify-content:space-between"><span>Round ${r.no} of ${st.rounds}</span><span>${myTeam().score} pts</span></div>
+  <div class="mode ${mode.cls}"><b>${mode.big}</b><span>${mode.small}</span></div>
+  <div class="prompt ${mode.cls}">${esc(r.prompt)}</div>`; }
+const introSeen=new Set();
+function introOnce(id,mode){ if(introSeen.has(id)) return; introSeen.add(id);
+  const o=document.createElement('div'); o.className='intro '+mode.cls; o.innerHTML=`<div><b>${mode.big}</b><span>${mode.small}</span></div>`;
+  o.addEventListener('pointerdown',()=>o.remove()); document.body.appendChild(o); setTimeout(()=>o.remove(),1800); }
 
 function viewPick(){
   const r=st.round; if(!r.options) return;
